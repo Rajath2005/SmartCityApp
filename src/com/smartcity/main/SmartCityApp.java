@@ -8,11 +8,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Scanner;
 
-import com.smartcity.commands.CommandInvoker;
 import com.smartcity.commands.AdminMenuCommands.LogoutCommand;
 import com.smartcity.commands.AdminMenuCommands.ManageCityResourcesCommand;
 import com.smartcity.commands.AdminMenuCommands.ViewSystemLogsCommand;
 import com.smartcity.commands.AdminMenuCommands.ViewUsersCommand;
+import com.smartcity.commands.CommandInvoker;
 import com.smartcity.commands.MainMenuCommands.ExitCommand;
 import com.smartcity.commands.MainMenuCommands.LoginCommand;
 import com.smartcity.commands.MainMenuCommands.RegisterCommand;
@@ -47,8 +47,6 @@ public class SmartCityApp {
     private static final String UPDATE_PASSWORD_QUERY = "UPDATE users SET password = ? WHERE id = ?";
 
     private static final String SHA256_HEX_PATTERN = "^[a-f0-9]{64}$";
-
-    private static final String INSERT_PLACE_QUERY = "INSERT INTO places (id, name, category, location, description, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
     /**
      * Application entry point. Starts the Smart City Guide CLI, runs a
@@ -86,7 +84,7 @@ public class SmartCityApp {
     }
 
     private static void registerCommands() {
-        mainMenuInvoker.registerCommand(1, new RegisterCommand());
+        mainMenuInvoker.registerCommand(1, new RegisterCommand(scanner));
         mainMenuInvoker.registerCommand(2, new LoginCommand());
         mainMenuInvoker.registerCommand(3, new ExitCommand());
 
@@ -130,46 +128,6 @@ public class SmartCityApp {
         System.out.println("2. 🔑 Login");
         System.out.println("3. 🚪 Exit");
         System.out.print("Enter your choice: ");
-    }
-
-    /**
-     * Validates that a username meets the required format.
-     *
-     * @param username the username string to validate
-     * @return true if valid (4-20 alphanumeric characters), false otherwise
-     */
-    private static boolean isValidUsername(String username) {
-        if (username == null || username.isEmpty()) {
-            return false;
-        }
-        String regex = "^[a-zA-Z0-9]{4,20}$";
-        return username.matches(regex);
-    }
-
-    /**
-     * Validates that a password meets the required strength rules.
-     *
-     * @param password the password string to validate
-     * @return true if valid (minimum 8 characters containing at least one
-     *         uppercase letter, one lowercase letter, one digit, and one
-     *         special character), false otherwise
-     */
-    private static boolean isValidPassword(String password) {
-        if (password == null || password.isEmpty()) {
-            return false;
-        }
-        String regex = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$";
-        return password.matches(regex);
-    }
-
-    // Method to validate the email
-    private static boolean isValidEmail(String email) {
-        if (email == null || email.isEmpty()) {
-            return false;
-        }
-
-        String regex = "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$";
-        return email.matches(regex);
     }
 
     /**

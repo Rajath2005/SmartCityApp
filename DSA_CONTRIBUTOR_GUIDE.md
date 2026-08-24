@@ -57,10 +57,10 @@ com/smartcity/service/
 
 ### 3. Test Organization
 
-Mirror the package structure in `src/test/java`:
+Mirror the package structure in `tests`:
 
 ```
-src/test/java/com/smartcity/structures/
+tests/com/smartcity/structures/
 ├── Comparators.Test.java
 ├── RecentlyViewedManagerTest.java
 ├── command/
@@ -136,7 +136,7 @@ public class Comparators {
 }
 ```
 
-**Test File**: `src/test/java/com/smartcity/structures/ComparatorsTest.java`
+**Test File**: `tests/com/smartcity/structures/ComparatorsTest.java`
 
 ```java
 package com.smartcity.structures;
@@ -321,7 +321,7 @@ public interface Command {
 }
 ```
 
-**Test File**: `src/test/java/com/smartcity/structures/command/CommandHistoryTest.java`
+**Test File**: `tests/com/smartcity/structures/command/CommandHistoryTest.java`
 
 ```java
 package com.smartcity.structures.command;
@@ -621,8 +621,8 @@ Choose an issue from the `dsa` label. Start with Wave 1 if you're new to the cod
 If not already created, create the package directory:
 
 ```bash
-mkdir -p src/main/java/com/smartcity/structures/
-mkdir -p src/test/java/com/smartcity/structures/
+mkdir -p src/com/smartcity/structures/
+mkdir -p tests/com/smartcity/structures/
 ```
 
 ### 3. **Implement the Data Structure**

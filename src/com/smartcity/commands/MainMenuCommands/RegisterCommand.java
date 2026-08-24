@@ -14,13 +14,17 @@ import com.smartcity.service.EmailService;
 
 public class RegisterCommand implements Command {
 
-    private static final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
     private static final String CHECK_USERNAME_EXISTS_QUERY =
             "SELECT id FROM users WHERE username = ?";
 
     private static final String INSERT_USER_QUERY =
             "INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)";
+
+    public RegisterCommand(Scanner scanner) {
+        this.scanner = scanner;
+    }
 
     @Override
     public void execute() throws Exception {
