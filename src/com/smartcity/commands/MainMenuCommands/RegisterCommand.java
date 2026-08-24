@@ -2,6 +2,7 @@ package com.smartcity.commands.MainMenuCommands;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -21,6 +22,10 @@ public class RegisterCommand implements Command {
 
     private static final String INSERT_USER_QUERY =
             "INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)";
+
+    public RegisterCommand(Scanner scanner) {
+        throw new UnsupportedOperationException("Not supported yet.");
+    }
 
     @Override
     public void execute() throws Exception {
@@ -131,7 +136,7 @@ public class RegisterCommand implements Command {
             }
 
             return result.toString();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("Failed to hash password", e);
         }
     }
