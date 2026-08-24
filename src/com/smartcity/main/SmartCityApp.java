@@ -2,11 +2,13 @@ package com.smartcity.main;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Scanner;
+
 import com.smartcity.commands.AdminMenuCommands.LogoutCommand;
 import com.smartcity.commands.AdminMenuCommands.ManageCityResourcesCommand;
 import com.smartcity.commands.AdminMenuCommands.ViewSystemLogsCommand;
@@ -85,9 +87,18 @@ public class SmartCityApp
 
 
     private static void registerCommands() {
-        mainMenuInvoker.registerCommand(1, new RegisterCommand(null));
-        mainMenuInvoker.registerCommand(2, new LoginCommand());
+        mainMenuInvoker.registerCommand(1, new RegisterCommand(scanner));
+        mainMenuInvoker.registerCommand(2, new LoginCommand(scanner));
         mainMenuInvoker.registerCommand(3, new ExitCommand());
+
+        adminMenuInvoker.registerCommand(1, new ViewUsersCommand());
+        adminMenuInvoker.registerCommand(2, new ManageCityResourcesCommand(scanner));
+        adminMenuInvoker.registerCommand(3, new ViewSystemLogsCommand());
+
+        userMenuInvoker.registerCommand(1, new ExploreCityAttractionsCommand());
+        userMenuInvoker.registerCommand(2, new SearchPlacesCommand(scanner));
+        userMenuInvoker.registerCommand(3, new NearbyServicesCommand());
+        userMenuInvoker.registerCommand(4, new NavigationCommand());
     }
     /**
      * Gets a database connection and prints a helpful error message if the
@@ -137,7 +148,7 @@ public class SmartCityApp
                 sb.append(String.format("%02x", b));
             }
             return sb.toString();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("Failed to hash password", e);
         }
     }
@@ -323,52 +334,7 @@ public class SmartCityApp
     //             }
     //         }
 
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to search places by category.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the user for a location keyword and queries the database for
-     * all places whose location contains that keyword (case-insensitive),
-     * printing the matching results.
-     */
-    private static void searchByLocation()
-     {
-        System.out.print("\nEnter location to search: ");
-        String searchLocation = scanner.nextLine();
-
-        try (Connection connection = getConnectionOrPrintError())
-         {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_LOCATION_QUERY)) {
-                pstmt.setString(1, "%" + searchLocation + "%"); // Add wildcards for partial matching
-
-                try (ResultSet resultSet = pstmt.executeQuery()) {
-                    // Display search results
-                    System.out.println("\n🔍 Search Results for Location: " + searchLocation);
-                    System.out.println("-".repeat(50));
-                    placeResultPrintout(resultSet);
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to search places by location.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Displays the admin's city-resource management submenu loop, allowing
-     * the admin to add, update, or delete a place, or go back to the
-     * previous menu.
-     */
-    private static void manageCityResources() {
-        boolean inResourceMenu = true;
+    
 
     //     while (inResourceMenu) {
     //         System.out.println("\n===== Manage City Resources =====");
@@ -639,7 +605,6 @@ public class SmartCityApp
     }
 
     public static boolean isValidCategory(String category) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'isValidCategory'");
+        return category != null && !category.trim().isEmpty();
     }
 }

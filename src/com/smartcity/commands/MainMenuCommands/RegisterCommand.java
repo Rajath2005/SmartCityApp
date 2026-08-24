@@ -15,7 +15,7 @@ import com.smartcity.service.EmailService;
 
 public class RegisterCommand implements Command {
 
-    private static final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
     private static final String CHECK_USERNAME_EXISTS_QUERY =
             "SELECT id FROM users WHERE username = ?";
@@ -24,7 +24,7 @@ public class RegisterCommand implements Command {
             "INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)";
 
     public RegisterCommand(Scanner scanner) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        this.scanner = scanner;
     }
 
     @Override

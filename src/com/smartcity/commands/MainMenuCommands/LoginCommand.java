@@ -2,6 +2,7 @@ package com.smartcity.commands.MainMenuCommands;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -14,10 +15,18 @@ import com.smartcity.main.SmartCityApp;
 
 public class LoginCommand implements Command {
 
-    private static final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
     private static final String LOGIN_QUERY =
             "SELECT role FROM users WHERE username = ? AND password = ?";
+
+    public LoginCommand() {
+        this(new Scanner(System.in));
+    }
+
+    public LoginCommand(Scanner scanner) {
+        this.scanner = scanner;
+    }
 
     @Override
     public void execute() throws Exception {
@@ -77,7 +86,7 @@ public class LoginCommand implements Command {
                 result.append(String.format("%02x", value));
             }
             return result.toString();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("Failed to hash password", e);
         }
     }
