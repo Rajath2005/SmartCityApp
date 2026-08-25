@@ -5,11 +5,19 @@ import java.util.Scanner;
 import com.smartcity.commands.Command;
 import com.smartcity.commands.CommandInvoker;
 
+/**
+ * Command to search for places based on user input.
+ */
 public class SearchPlacesCommand implements Command {
 
     private final Scanner scanner;
     private final CommandInvoker searchInvoker;
 
+    /**
+     * Constructor to initialize the SearchPlacesCommand with a Scanner.
+     *
+     * @param scanner the Scanner object for user input
+     */
     public SearchPlacesCommand(Scanner scanner) {
         this.scanner = scanner;
         this.searchInvoker = new CommandInvoker(scanner);
@@ -18,6 +26,9 @@ public class SearchPlacesCommand implements Command {
         searchInvoker.registerCommand(3, new SearchByNameCommand(scanner));
     }
 
+    /**
+     * Executes the command to search for places.
+     */
     @Override
     public void execute() {
         boolean inSearchMenu = true;

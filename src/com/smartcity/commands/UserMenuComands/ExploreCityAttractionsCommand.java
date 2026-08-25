@@ -149,12 +149,10 @@ public class ExploreCityAttractionsCommand implements Command {
                     if (currentCategory == null
                             || !currentCategory.equalsIgnoreCase(category)) {
                         currentCategory = category;
-                        System.out.println(
-                                "\n🏷️ " + category.toUpperCase());
+                        System.out.println("\n🏷️ " + category.toUpperCase());
                         System.out.println("-----------");
                     }
-                    System.out.println(
-                            "📍 " + resultSet.getString("name"));
+                    System.out.println("📍 " + resultSet.getString("name"));
                     System.out.println(
                             "   Location: " + resultSet.getString("location"));
                     System.out.println(
@@ -162,8 +160,7 @@ public class ExploreCityAttractionsCommand implements Command {
                                     + resultSet.getString("description"));
                 }
                 if (currentCategory == null) {
-                    System.out.println(
-                            "❌ No places available at the moment.");
+                    System.out.println("❌ No places available at the moment.");
                 }
             }
         } catch (SQLException e) {
