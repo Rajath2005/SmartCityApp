@@ -11,8 +11,13 @@ import com.smartcity.main.SmartCityApp;
 
 public class SearchByCategoryCommand implements Command {
 
-    private static final String SEARCH_BY_CATEGORY_QUERY = "SELECT * FROM places WHERE category LIKE ?";
-    private Scanner scanner = new Scanner(System.in);
+    private static final String SEARCH_BY_CATEGORY_QUERY =
+            "SELECT * FROM places WHERE LOWER(category) LIKE LOWER(?)";
+    private final Scanner scanner;
+
+    public SearchByCategoryCommand() {
+        this(new Scanner(System.in));
+    }
 
     public SearchByCategoryCommand(Scanner scanner) {
         this.scanner = scanner;

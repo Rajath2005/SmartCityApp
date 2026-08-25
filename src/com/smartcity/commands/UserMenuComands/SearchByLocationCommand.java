@@ -14,7 +14,11 @@ public class SearchByLocationCommand implements Command {
     
     private static final String SEARCH_BY_LOCATION_QUERY = "SELECT * FROM places WHERE LOWER(location) LIKE LOWER(?)";
     
-    private Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
+
+    public SearchByLocationCommand() {
+        this(new Scanner(System.in));
+    }
     
     /**
      * Constructor to initialize the SearchByLocationCommand with a Scanner.
