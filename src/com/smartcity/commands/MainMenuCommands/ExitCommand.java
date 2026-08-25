@@ -1,10 +1,15 @@
 package com.smartcity.commands.MainMenuCommands;
 
-public class ExitCommand implements com.smartcity.commands.Command {
+import com.smartcity.commands.Command;
+
+/**
+ * Command to exit the application.
+ */
+public class ExitCommand implements Command {
+
     @Override
     public void execute() throws Exception {
         System.out.println("Exiting the application. Goodbye!");
         System.exit(0);
     }
-
 }
