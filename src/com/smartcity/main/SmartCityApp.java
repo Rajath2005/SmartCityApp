@@ -7,21 +7,34 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Scanner;
+import java.util.SplittableRandom;
 
 import com.smartcity.commands.AdminMenuCommands.LogoutCommand;
+import com.smartcity.commands.AdminMenuCommands.AddPlaceCommand;
+import com.smartcity.commands.AdminMenuCommands.DeletePlaceCommand;
 import com.smartcity.commands.AdminMenuCommands.ManageCityResourcesCommand;
+import com.smartcity.commands.AdminMenuCommands.UpdatePlaceCommand;
 import com.smartcity.commands.AdminMenuCommands.ViewSystemLogsCommand;
 import com.smartcity.commands.AdminMenuCommands.ViewUsersCommand;
 import com.smartcity.commands.CommandInvoker;
 import com.smartcity.commands.MainMenuCommands.ExitCommand;
 import com.smartcity.commands.MainMenuCommands.LoginCommand;
 import com.smartcity.commands.MainMenuCommands.RegisterCommand;
+import com.smartcity.commands.MainMenuCommands.ViewStatsCommand;
 import com.smartcity.commands.UserMenuComands.ExploreCityAttractionsCommand;
 import com.smartcity.commands.UserMenuComands.NavigationCommand;
 import com.smartcity.commands.UserMenuComands.NearbyServicesCommand;
+import com.smartcity.commands.UserMenuComands.SearchByCategoryCommand;
+import com.smartcity.commands.UserMenuComands.SearchByLocationCommand;
 import com.smartcity.commands.UserMenuComands.SearchPlacesCommand;
+import com.smartcity.commands.UserMenuComands.ViewPlacesByIdCommand;
+import com.smartcity.commands.UserMenuComands.ViewPlaceDetailsCommand;
+import com.smartcity.commands.UserMenuComands.ViewRecentlyViewedPlacesCommand;
 import com.smartcity.db.DBConnection;
+import com.smartcity.model.Place;
+import com.smartcity.structures.RecentlyViewedManager;
 
 /**
  * The main entry point for the Smart City Guide application.
@@ -43,6 +56,8 @@ public class SmartCityApp
     private static CommandInvoker mainMenuInvoker = new CommandInvoker(scanner);
     private static CommandInvoker userMenuInvoker = new CommandInvoker(scanner);
     private static CommandInvoker adminMenuInvoker = new CommandInvoker(scanner);
+    private static final RecentlyViewedManager recentlyViewedManager =
+            new RecentlyViewedManager();
 
     private static final String SELECT_ALL_CREDENTIALS_QUERY = "SELECT id, password FROM users";
 
@@ -71,22 +86,23 @@ public class SmartCityApp
             // Dispatch the selected action through the command invoker.
             try {
                 int choice = Integer.parseInt(scanner.nextLine().trim());
-                if (choice < 1 || choice > 3) {
+                if (choice < 0 || choice > 3) {
                     System.out.println("❌ Invalid choice '" + choice
-                            + "'. Please enter a number between 1 and 3.");
+                            + "'. Please enter a number between 0 and 3.");
                     continue;
                 }
 
                 mainMenuInvoker.executeCommand(choice);
                 isRunning = choice != 3;
             } catch (NumberFormatException e) {
-                System.out.println("❌ Invalid choice. Please enter a number between 1 and 3.");
+                System.out.println("❌ Invalid choice. Please enter a number between 0 and 3.");
             }
         }
     }
 
 
     private static void registerCommands() {
+        mainMenuInvoker.registerCommand(0, new ViewStatsCommand(scanner));
         mainMenuInvoker.registerCommand(1, new RegisterCommand(scanner));
         mainMenuInvoker.registerCommand(2, new LoginCommand(scanner));
         mainMenuInvoker.registerCommand(3, new ExitCommand());
@@ -95,10 +111,13 @@ public class SmartCityApp
         adminMenuInvoker.registerCommand(2, new ManageCityResourcesCommand(scanner));
         adminMenuInvoker.registerCommand(3, new ViewSystemLogsCommand());
 
-        userMenuInvoker.registerCommand(1, new ExploreCityAttractionsCommand());
+        userMenuInvoker.registerCommand(1,
+                new ExploreCityAttractionsCommand(scanner));
         userMenuInvoker.registerCommand(2, new SearchPlacesCommand(scanner));
-        userMenuInvoker.registerCommand(3, new NearbyServicesCommand());
-        userMenuInvoker.registerCommand(4, new NavigationCommand());
+        userMenuInvoker.registerCommand(3, new ViewPlaceDetailsCommand(scanner));
+        userMenuInvoker.registerCommand(4, new ViewRecentlyViewedPlacesCommand());
+        userMenuInvoker.registerCommand(5, new NearbyServicesCommand());
+        userMenuInvoker.registerCommand(6, new NavigationCommand());
     }
     /**
      * Gets a database connection and prints a helpful error message if the
@@ -125,6 +144,7 @@ public class SmartCityApp
     private static void displayMenu() {
         clearScreen();
         System.out.println("\n===== Smart City Guide Menu =====");
+        System.out.println("0. 📊 View City Stats");
         System.out.println("1. 📝 Register");
         System.out.println("2. 🔑 Login");
         System.out.println("3. 🚪 Exit");
@@ -240,7 +260,7 @@ public class SmartCityApp
     public static void showUserMenu(String username) {
         com.smartcity.commands.UserMenuComands.LogoutCommand logoutCommand = new com.smartcity.commands.UserMenuComands.LogoutCommand();
 
-        userMenuInvoker.registerCommand(5, logoutCommand);
+        userMenuInvoker.registerCommand(7, logoutCommand);
 
         boolean inUserMenu = true;
 
@@ -248,11 +268,13 @@ public class SmartCityApp
             clearScreen();
 
             System.out.println("\n===== User Menu (User: " + username + ") =====");
-            System.out.println("1. 🏙 Explore city attractions");
+            System.out.println("1. 🏙 Explore city attractions (A-Z / category)");
             System.out.println("2. 🔍 Search places");
-            System.out.println("3. 📍 View nearby services");
-            System.out.println("4. 🧭 Check navigation");
-            System.out.println("5. 🚪 Logout");
+            System.out.println("3. 📖 View place details (by ID)");
+            System.out.println("4. 🕒 View recently viewed places");
+            System.out.println("5. 📍 View nearby services");
+            System.out.println("6. 🧭 Check navigation");
+            System.out.println("7. 🚪 Logout");
             System.out.print("Enter your choice: ");
 
             try {
@@ -260,6 +282,7 @@ public class SmartCityApp
                 userMenuInvoker.executeCommand(choice);
 
                 if (logoutCommand.isLogoutRequested()) {
+                    recentlyViewedManager.clear();
                     inUserMenu = false;
                 }
             } catch (NumberFormatException e) {
@@ -307,6 +330,132 @@ public class SmartCityApp
             System.out.println("❌ Error: Failed to fetch places from database.");
             System.out.println("   Error message: " + e.getMessage());
         }
+    }
+
+    public static void viewAllPlaces() {
+        new ExploreCityAttractionsCommand(scanner).execute();
+    }
+
+    public static void viewAllPlacesSortedById() {
+        new ViewPlacesByIdCommand().execute();
+    }
+
+    public static void searchPlacesMenu() {
+        new SearchPlacesCommand(scanner).execute();
+    }
+
+    public static void searchByCategory() {
+        new SearchByCategoryCommand(scanner).execute();
+    }
+
+    public static void searchByLocation() {
+        new SearchByLocationCommand(scanner).execute();
+    }
+
+    public static void manageCityResources() {
+        new ManageCityResourcesCommand(scanner).execute();
+    }
+
+    public static void addNewPlace() {
+        new AddPlaceCommand(scanner).execute();
+    }
+
+    public static void updatePlace() {
+        new UpdatePlaceCommand(scanner).execute();
+    }
+
+    public static void deletePlace() {
+        new DeletePlaceCommand(scanner).execute();
+    }
+
+    public static RecentlyViewedManager getRecentlyViewedManager() {
+        return recentlyViewedManager;
+    }
+
+    /**
+     * Shows the place featured for the current calendar day after a user login.
+     */
+    public static void showPlaceOfTheDay(Connection connection) {
+        String countQuery = "SELECT COUNT(*) FROM places";
+        String placeQuery =
+                "SELECT * FROM places ORDER BY id LIMIT 1 OFFSET ?";
+
+        try (PreparedStatement countStatement =
+                     connection.prepareStatement(countQuery);
+                ResultSet countResult = countStatement.executeQuery()) {
+            if (!countResult.next() || countResult.getInt(1) == 0) {
+                printEmptyPlaceOfTheDayCard();
+                waitForPlaceOfTheDay();
+                return;
+            }
+
+            int totalPlaces = countResult.getInt(1);
+            SplittableRandom random =
+                    new SplittableRandom(LocalDate.now().toEpochDay());
+            int offset = random.nextInt(totalPlaces);
+
+            try (PreparedStatement placeStatement =
+                         connection.prepareStatement(placeQuery)) {
+                placeStatement.setInt(1, offset);
+                try (ResultSet placeResult = placeStatement.executeQuery()) {
+                    if (placeResult.next()) {
+                        Place place = new Place(
+                                placeResult.getInt("id"),
+                                placeResult.getString("name"),
+                                placeResult.getString("category"),
+                                placeResult.getString("location"),
+                                placeResult.getString("description"),
+                                placeResult.getDouble("latitude"),
+                                placeResult.getDouble("longitude"));
+                        printPlaceOfTheDayCard(place);
+                    } else {
+                        printEmptyPlaceOfTheDayCard();
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("❌ Could not load the Place of the Day.");
+            System.out.println("   Error message: " + e.getMessage());
+        }
+        waitForPlaceOfTheDay();
+    }
+
+    private static void printPlaceOfTheDayCard(Place place) {
+        System.out.println("\n╔══════════════════════════════════════════════╗");
+        System.out.println("║                 PLACE OF THE DAY             ║");
+        System.out.println("╠══════════════════════════════════════════════╣");
+        System.out.println("║  " + fitCardText(place.getName(), 44) + "  ║");
+        System.out.println("║  Category: " + fitCardText(place.getCategory(), 33) + "  ║");
+        System.out.println("║  Location: " + fitCardText(place.getLocation(), 33) + "  ║");
+        if (place.getDescription() != null
+                && !place.getDescription().trim().isEmpty()) {
+            System.out.println("║  " + fitCardText(place.getDescription(), 44) + "  ║");
+        }
+        System.out.println("╚══════════════════════════════════════════════╝");
+    }
+
+    private static void printEmptyPlaceOfTheDayCard() {
+        System.out.println("\n╔══════════════════════════════════════════════╗");
+        System.out.println("║                 PLACE OF THE DAY             ║");
+        System.out.println("╠══════════════════════════════════════════════╣");
+        System.out.println("║       No attractions to spotlight yet!       ║");
+        System.out.println("╚══════════════════════════════════════════════╝");
+    }
+
+    private static String fitCardText(String value, int width) {
+        if (value == null) {
+            return " ".repeat(width);
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() <= width) {
+            return trimmed + " ".repeat(width - trimmed.length());
+        }
+        return trimmed.substring(0, Math.max(0, width - 3)) + "...";
+    }
+
+    private static void waitForPlaceOfTheDay() {
+        System.out.print("\nPress Enter to continue to your menu... ");
+        scanner.nextLine();
     }
 
     // /**

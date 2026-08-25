@@ -60,6 +60,7 @@ public class LoginCommand implements Command {
                         if ("ADMIN".equals(role)) {
                             SmartCityApp.showAdminMenu(username);
                         } else {
+                            SmartCityApp.showPlaceOfTheDay(connection);
                             SmartCityApp.showUserMenu(username);
                         }
                     } else {

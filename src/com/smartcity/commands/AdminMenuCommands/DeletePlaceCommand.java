@@ -23,11 +23,13 @@ public class DeletePlaceCommand implements Command {
     public void execute() {
         System.out.print("Enter place ID to delete: ");
         int placeId;
-
         try {
             placeId = Integer.parseInt(scanner.nextLine().trim());
+            if (placeId <= 0) {
+                throw new NumberFormatException();
+            }
         } catch (NumberFormatException e) {
-            System.out.println("❌ Error: Place ID must be a number.");
+            System.out.println("❌ Invalid ID. Please enter a positive number.");
             return;
         }
 
@@ -36,11 +38,10 @@ public class DeletePlaceCommand implements Command {
                 return;
             }
 
-            try (PreparedStatement pstmt =
+            try (PreparedStatement statement =
                          connection.prepareStatement(DELETE_PLACE_QUERY)) {
-                pstmt.setInt(1, placeId);
-                int rowsAffected = pstmt.executeUpdate();
-
+                statement.setInt(1, placeId);
+                int rowsAffected = statement.executeUpdate();
                 if (rowsAffected > 0) {
                     System.out.println(
                             "✅ Success! Place with ID " + placeId + " has been deleted.");

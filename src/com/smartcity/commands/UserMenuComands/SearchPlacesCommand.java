@@ -24,6 +24,7 @@ public class SearchPlacesCommand implements Command {
 
         searchInvoker.registerCommand(1, new SearchByCategoryCommand(scanner));
         searchInvoker.registerCommand(2, new SearchByLocationCommand(scanner));
+        searchInvoker.registerCommand(3, new SearchByNameCommand(scanner));
     }
 
     /**
@@ -37,19 +38,20 @@ public class SearchPlacesCommand implements Command {
             System.out.println("\n===== Search Places =====");
             System.out.println("1. 🏷️ Search by category");
             System.out.println("2. 📌 Search by location");
-            System.out.println("3. ⬅️ Back");
+            System.out.println("3. 🔤 Search by name");
+            System.out.println("4. ⬅️ Back");
             System.out.print("Enter your choice: ");
 
             try {
                 int choice = Integer.parseInt(scanner.nextLine());
 
-                if (choice == 3) {
+                if (choice == 4) {
                     inSearchMenu = false;
                 } else {
                     searchInvoker.executeCommand(choice);
                 }
             } catch (NumberFormatException e) {
-                System.out.println("❌ Invalid choice. Please enter a number between 1 and 3.");
+                System.out.println("❌ Invalid choice. Please enter a number between 1 and 4.");
             }
         }
     }
