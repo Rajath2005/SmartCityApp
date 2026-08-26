@@ -26,8 +26,6 @@ import com.smartcity.commands.MainMenuCommands.ViewStatsCommand;
 import com.smartcity.commands.UserMenuComands.ExploreCityAttractionsCommand;
 import com.smartcity.commands.UserMenuComands.NavigationCommand;
 import com.smartcity.commands.UserMenuComands.NearbyServicesCommand;
-import com.smartcity.commands.UserMenuComands.SearchByCategoryCommand;
-import com.smartcity.commands.UserMenuComands.SearchByLocationCommand;
 import com.smartcity.commands.UserMenuComands.SearchPlacesCommand;
 import com.smartcity.commands.UserMenuComands.ViewPlacesByIdCommand;
 import com.smartcity.commands.UserMenuComands.ViewPlaceDetailsCommand;
