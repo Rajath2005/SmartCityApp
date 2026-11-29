@@ -1,104 +1,71 @@
-<div align="center">
+# Smart City Guide
 
-<img src="Assets/SmartCity.drawio.png" alt="Smart City Guide Architecture and Flow Diagram" width="100%"/>
+Explore a city from a Java terminal. Visitors can see city statistics. Registered users can search attractions and revisit places they have opened. Administrators maintain the directory. The [contributor website](https://smartcity-opensource.netlify.app/) tracks the open-source project.
 
+## Getting started
 
-## 🏗️ How the Architecture Works
+From PowerShell, macOS, or Linux, clone the project and enter its root directory.
 
-The application follows a **3-layer structure**, with each layer responsible for a specific part of the application:
-
-1. **👤 User Input (CLI)** — The user interacts with the application through the command-line interface by selecting menu options and providing input.
-
-2. **🖥️ `SmartCityApp.java` — Controller Layer** — Handles application menus, reads user input, invokes the appropriate methods, and displays results to the user.
-
-3. **🔌 `DBConnection.java` — Data Layer** — Manages connections to the MySQL database using JDBC and handles database operations.
-
-4. **🗄️ MySQL Database — Storage Layer** — Stores and retrieves application data, including information from the `users` and `places` tables.
-
-
-
-<br>
-<br>
-
-# Smart City Guide - Learn Java, DSA, and System Architecture
-
-**An open-source, interactive Java application designed to help beginners master Data Structures, Algorithms, and System Architecture through real-world contributions.**
-
-[![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://www.java.com/)
-[![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![CLI](https://img.shields.io/badge/Interface-CLI-blue?style=for-the-badge&logo=windowsterminal&logoColor=white)]()
-
-[**Explore Features**](#features) • [**Getting Started**](#getting-started) • [**DSA Learning Program**](#dsa-learning-program)
-
-</div>
-
-## About The Project
-
-**Smart City Guide** is the premier open-source Java starting contribution project for beginners and intermediate developers. It provides a beginner-friendly environment to learn Java, Data Structures and Algorithms (DSA), and backend database integration (JDBC/MySQL) through real-world features. By contributing to this robust, console-based city management simulator, you will gain practical, hands-on experience perfect for your first open-source pull requests.
-
-## Features
-
-### For Users & Admins
-- **Live City Stats:** A no-login dashboard showing total attractions, registered users, a per-category breakdown, and the busiest area — all read live from the database.
-- **Interactive Navigation:** Search and discover city attractions, restaurants, and parks.
-- **Role-Based Access Control (RBAC):** Secure authentication for users and administrators.
-- **Dynamic Data Management:** Admins can easily add, update, or remove city locations.
-- **Advanced Searching:** Filter places by specific categories or geographical locations.
-
-### For Developers & Contributors
-- **Real-World DSA:** Apply concepts like HashMaps, Tries, and Dijkstra's algorithm to build actual features like caching and routing.
-- **Monolithic to MVC Migration:** Participate in our active architectural refactoring.
-- **Comprehensive Testing:** Learn to write and maintain robust JUnit tests.
-
-## Getting Started
-
-> [!NOTE]
-> This application requires a local or containerized **MySQL Database** for persistent storage.
-
-### Local Setup
-
-Ensure you have **Java JDK 8+** and **MySQL Server** installed. You will also need the `mysql-connector-java.jar` in your classpath.
-
-1. **Initialize the Database:**
-   ```bash
-   mysql -u root -p < db_setup.sql
-   ```
-   *Note: If upgrading an existing database without the `email` column, run the migration script:*
-   ```bash
-   mysql -u root -p smart_city_guide < migrations/V2__add_email_column.sql
-   ```
-2. **Clone and Run:**
-   ```bash
-   git clone https://github.com/Rajath2005/SmartCityApp.git
-   cd SmartCityApp/src
-   
-   ```
-3. Compile (include the MySQL JDBC driver on the classpath)
-   ```java
-   javac -cp ".;mysql-connector-java-8.0.33.jar" src/com/smartcity/main/SmartCityApp.java
-
-   ```
-4. Run
-    ```java
-    java -cp ".;mysql-connector-java-8.0.33.jar" com.smartcity.main.SmartCityApp
-
-    ```
-    💡 On Mac/Linux, replace ; with : in the classpath separator.
-   Download the JAR from: https://dev.mysql.com/downloads/connector/j/
-
-### Docker Setup
-
-For a seamless experience without local dependencies, use Docker Compose:
-
-```bash
+```shell
 git clone https://github.com/Rajath2005/SmartCityApp.git
 cd SmartCityApp
-docker compose run --rm app
 ```
+
+### Run the city guide with Docker
+
+With Docker and Compose installed, run the following from the project root. Compose builds the Java app and starts MySQL with a persistent local volume.
+
+```shell
+docker compose run --build --rm app
+```
+
+Choose **0 · View City Stats**. A fresh database shows **4 attractions** and **1 registered user** (the sample administrator). Press Enter to return. Choose **1 · Register**, create a local practice account, then use **2 · Login**. In the user menu choose **3 · Search places → 3 · Search by name**. Enter `mUs` to find **City Museum**, place ID **3**. Use **4 · Back** to return to the user menu.
+
+### Build and test with Java 21
+
+Install JDK 21 and Maven 3.9. Check the Java version printed by `mvn -version`. Maven downloads the JDBC driver and other dependencies. The unit tests run without a database.
+
+```shell
+mvn clean verify
+```
+
+The build prints `BUILD SUCCESS` and produces `target/app.jar`. To run it against local MySQL, start the MySQL server and load the schema from the project root. This command works in PowerShell and Bash.
+
+```shell
+mysql -u root -p -e "source db/schema.sql"
+```
+
+The application reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` from its environment. The defaults are `localhost`, `3306`, `smart_city_guide`, `root`, and an empty password. To use a password for your local MySQL account, enter it in the shell before launching the app.
+
+**PowerShell**
+
+```powershell
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Local MySQL password' -AsSecureString)).Password
+java -jar target/app.jar
+```
+
+**Bash**
+
+```bash
+read -rs -p 'Local MySQL password: ' DB_PASSWORD
+echo
+export DB_PASSWORD
+java -jar target/app.jar
+```
+
+The starter schema seeds four places once and preserves existing records on repeat runs. For a larger practice directory, load the optional 50 places with `mysql -u root -p -e "source populate_dummy_data.sql"`. Older databases that lack the users table's email column need [the email migration](migrations/V2__add_email_column.sql) before loading the schema.
+
+## First Java exercise
+
+1. In the user menu choose **4 · View place details** three times, opening IDs **1**, **3**, then **1**. Choose **5 · View recently viewed places**. You should see Central Park followed by City Museum, with one entry for each.
+2. Open [RecentlyViewedManager.java](src/com/smartcity/structures/RecentlyViewedManager.java). Follow what `viewPlace` does when it encounters ID 1 again. Then find `testDuplicates` in [RecentlyViewedManagerTest.java](tests/com/smartcity/structures/RecentlyViewedManagerTest.java). Run just this class with `mvn "-Dtest=RecentlyViewedManagerTest" test`.
+3. Try a small change on your own branch. Add a test that records IDs 1 and 3, calls `forget(1)`, and expects `getRecent()` to return `List.of(3)`. Implement `forget(int placeId)` in the manager. Think about the difference between removing an integer by position and removing it by value. Run the focused test again, then `mvn clean verify`.
 
 ## Architecture
 
-The project currently utilizes a monolithic architecture, making it highly accessible for beginners understanding core Java flows.
+The CLI reads menu choices in `SmartCityApp.java` and uses JDBC to query MySQL. The Recently Viewed history lives in memory and clears on logout.
+
+![Smart City Guide architecture and flow](Assets/SmartCity.drawio.png)
 
 ```text
 SmartCityGuide/
@@ -108,7 +75,7 @@ SmartCityGuide/
 │   ├── model/              # Data models (POJOs)
 │   └── db/                 # JDBC Connection Managers
 ├── web/                    # Frontend contributor portal
-├── db_setup.sql            # Database schema and seed data
+├── db/schema.sql           # Database schema and sample data
 └── docker-compose.yml      # Container orchestration
 ```
 
@@ -119,32 +86,9 @@ SmartCityApp is uniquely designed to bridge the gap between algorithmic theory a
 > [!TIP]
 > **Ready to level up your Java skills?**
 > Start with the [DSA Master Guide](DSA_MASTER_GUIDE.md) to join the program. You will learn to implement custom comparators, command patterns, LRU caches, and complex graph routing.
-## ❓ FAQ & Troubleshooting
 
-**Q: I get `ClassNotFoundException: com.mysql.cj.jdbc.Driver`. What do I do?**
+## Troubleshooting
 
-You haven't added the MySQL JDBC JAR to your classpath. Download `mysql-connector-java-8.0.33.jar` from [MySQL's website](https://dev.mysql.com/downloads/connector/j/) and include it with `-cp` when compiling and running.
-
-**Q: The app asks for a MySQL password every time. Is that normal?**
-
-Yes! `DBConnection.java` prompts for your local MySQL root password at startup. This keeps the password out of the source code. Just type your MySQL password when asked.
-
-**Q: I get `Access denied for user 'root'@'localhost'`. Help?**
-
-Your MySQL password in the app doesn't match your actual MySQL password. Make sure you type the correct password when the app asks `"Enter MySQL password for user 'root':"`.
-
-**Q: `smart_city_guide` database doesn't exist. What do I do?**
-
-You need to run the setup script first:
-mysql -u root -p < db_setup.sql
-
-**Q: I ran the app but nothing happens / it hangs after asking for a password.**
-
-This usually means MySQL isn't running. 
-Start your MySQL service first (`mysql.server start` on macOS, or check Services on Windows), then run the app again.
-
-**Q: I get a `Communications link failure` error.**
-
-This means the app can't reach MySQL at all — double check MySQL is installed and running on `localhost`, and that no firewall is blocking the connection.
-
-*For contribution guidelines, code of conduct, and licensing information, please refer to the respective files in the repository root.*
+- If Maven reports an unsupported target release, check that `mvn -version` uses JDK 21.
+- If the app reports a database connection error, check the server, port, account, and schema. You can test the same credentials with the MySQL client.
+- To contribute, start with the [contributor guide](CONTRIBUTING.md).

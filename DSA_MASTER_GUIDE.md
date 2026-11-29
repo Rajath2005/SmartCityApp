@@ -208,7 +208,7 @@ SmartCityApp/
 │   ├── bulk_create_dsa_issues.py          ← Main script (PyGithub)
 │   ├── bulk_create_dsa_issues_rest.py     ← Alternative (REST API)
 │   └── README.md                           ← Automation docs
-├── src/main/java/com/smartcity/structures/
+├── src/com/smartcity/structures/
 │   ├── Comparators.java                    ← Wave 1: Sorting (template provided)
 │   ├── RecentlyViewedManager.java          ← Wave 1: Queue
 │   ├── command/
@@ -228,10 +228,10 @@ SmartCityApp/
 │   │   └── PlaceGraphDijkstra.java         ← Wave 3: Routing (TBD)
 │   └── unionfind/
 │       └── PlaceZoneUnionFind.java         ← Wave 3: Zones (TBD)
-├── src/main/java/com/smartcity/service/
+├── src/com/smartcity/service/
 │   ├── CachedDBConnection.java             ← Wave 1: Caching (template provided)
 │   └── CacheStats.java
-└── src/test/java/com/smartcity/structures/
+└── tests/com/smartcity/structures/
     ├── ComparatorsTest.java                ← Tests (JUnit examples provided)
     ├── RecentlyViewedManagerTest.java
     ├── command/

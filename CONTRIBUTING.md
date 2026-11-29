@@ -101,44 +101,9 @@ Have an idea? [Open an issue](https://github.com/Rajath2005/SmartCityApp/issues)
 
 ## 💻 Development Setup
 
-### Prerequisites
+Follow the [Java 21 quickstart](README.md#getting-started) from the repository root. Import `pom.xml` when opening the project in an IDE. Run `mvn clean verify` before submitting a Java change. Production classes live under `src/com/smartcity/` and JUnit tests under `tests/com/smartcity/`.
 
-- **Java JDK 8 or higher** — [Download here](https://www.oracle.com/java/technologies/downloads/)
-- **MySQL Server** — [Download here](https://dev.mysql.com/downloads/installer/)
-- A terminal or an IDE (IntelliJ IDEA, Eclipse, or VS Code)
-- **MySQL JDBC Driver** — Ensure `mysql-connector-java.jar` is in your project's classpath.
-
-Verify your Java and MySQL installations:
-```bash
-java -version
-mysql --version
-```
-
-### Database Setup
-
-Before running the application, you must initialize the MySQL database:
-
-1. Open your terminal or MySQL client.
-2. Run the provided SQL setup script:
-   ```bash
-   mysql -u root -p < db_setup.sql
-   ```
-3. This will create the `smart_city_guide` database, the `users` table, and the `places` table, and it will insert a default admin user.
-
-### Build & Run
-
-```bash
-# Navigate into the source directory
-cd src
-
-# Compile the application (Ensure your classpath includes the MySQL JDBC driver)
-javac com/smartcity/main/SmartCityApp.java
-
-# Run the application
-java com.smartcity.main.SmartCityApp
-```
-
-> 💡 Using an IDE? Import the project, add the MySQL connector to your project structure/dependencies, and run `SmartCityApp.java` directly — no terminal needed.
+For a first change, work through the [Recently Viewed exercise](README.md#first-java-exercise), then pick an open issue and check its linked pull requests.
 
 ### Keeping Your Fork Up to Date
 
