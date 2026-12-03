@@ -16,6 +16,7 @@ import java.util.SplittableRandom;
 import com.smartcity.db.DBConnection;
 import com.smartcity.model.Place;
 import com.smartcity.service.EmailService;
+import com.smartcity.structures.RecentSearchesManager;
 import com.smartcity.structures.RecentlyViewedManager;
 import com.smartcity.util.ValidationUtils;
 
@@ -37,6 +38,9 @@ public class SmartCityApp {
 
     // Recently Viewed Places Manager
     private static final RecentlyViewedManager recentlyViewedManager = new RecentlyViewedManager();
+
+    // Recent Searches History Manager
+    private static final RecentSearchesManager recentSearchesManager = new RecentSearchesManager();
 
     // SQL Query Constants
     private static final String CHECK_USERNAME_EXISTS_QUERY = "SELECT id FROM users WHERE username = ?";
@@ -947,9 +951,10 @@ public class SmartCityApp {
             System.out.println("3. 🔍 Search places");
             System.out.println("4. 📖 View place details (by ID)");
             System.out.println("5. 🕒 View recently viewed places");
-            System.out.println("6. 📍 View nearby services");
-            System.out.println("7. 🧭 Check navigation");
-            System.out.println("8. 🚪 Logout");
+            System.out.println("6. 📜 View recent searches");
+            System.out.println("7. 📍 View nearby services");
+            System.out.println("8. 🧭 Check navigation");
+            System.out.println("9. 🚪 Logout");
 
             System.out.print("Enter your choice: ");
 
@@ -973,18 +978,22 @@ public class SmartCityApp {
                     viewRecentlyViewedPlaces();
                     break;
                 case 6:
-                    System.out.println("Finding nearby services...");
+                    viewRecentSearches();
                     break;
                 case 7:
-                    System.out.println("Opening navigation...");
+                    System.out.println("Finding nearby services...");
                     break;
                 case 8:
+                    System.out.println("Opening navigation...");
+                    break;
+                case 9:
                     System.out.println("Logging out. Goodbye!");
                     recentlyViewedManager.clear();
+                    recentSearchesManager.clear();
                     inUserMenu = false;
                     break;
                 default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 6.");
+                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 9.");
             }
         }
     }
@@ -1070,6 +1079,25 @@ public class SmartCityApp {
         } catch (SQLException e) {
             System.out.println("❌ Error: Failed to fetch recently viewed places.");
             System.out.println("   Error message: " + e.getMessage());
+        }
+        System.out.println("-".repeat(50));
+    }
+
+    /**
+     * Retrieves the user's recent search history for the current session
+     * and displays up to the last 5 searches.
+     */
+    private static void viewRecentSearches() {
+        List<String> searchHistory = recentSearchesManager.getSearchHistory();
+        if (searchHistory.isEmpty()) {
+            System.out.println("\n📜 You haven't made any searches yet.");
+            return;
+        }
+
+        System.out.println("\n📜 ===== RECENT SEARCHES =====");
+        System.out.println("-".repeat(50));
+        for (int i = 0; i < searchHistory.size(); i++) {
+            System.out.println((i + 1) + ". 🔍 " + searchHistory.get(i));
         }
         System.out.println("-".repeat(50));
     }
@@ -1324,6 +1352,9 @@ public class SmartCityApp {
     private static void searchByCategory() {
         System.out.print("\nEnter category to search: ");
         String searchCategory = scanner.nextLine();
+        if (!searchCategory.trim().isEmpty()) {
+            recentSearchesManager.addSearch("Category: " + searchCategory.trim());
+        }
 
         try (Connection connection = getConnectionOrPrintError()) {
             if (connection == null) {
@@ -1355,6 +1386,9 @@ public class SmartCityApp {
     private static void searchByLocation() {
         System.out.print("\nEnter location to search: ");
         String searchLocation = scanner.nextLine();
+        if (!searchLocation.trim().isEmpty()) {
+            recentSearchesManager.addSearch("Location: " + searchLocation.trim());
+        }
 
         try (Connection connection = getConnectionOrPrintError()) {
             if (connection == null) {
@@ -1386,6 +1420,9 @@ public class SmartCityApp {
     private static void searchByName() {
         System.out.print("\nEnter place name to search: ");
         String searchName = scanner.nextLine();
+        if (!searchName.trim().isEmpty()) {
+            recentSearchesManager.addSearch("Name: " + searchName.trim());
+        }
 
         try (Connection connection = getConnectionOrPrintError()) {
             if (connection == null) {
