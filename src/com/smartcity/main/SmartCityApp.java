@@ -1602,6 +1602,7 @@ public class SmartCityApp {
                 return;
             default:
                 System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 3.");
+                return;
         }
         if (!Files.isDirectory(directory)) {
             System.out.println("❌ Directory not found: " + directory);
@@ -1632,6 +1633,10 @@ public class SmartCityApp {
                 } catch (InputMismatchException e) {
                     System.out.println("❌ Invalid ID. Please enter a number.");
                     scanner.nextLine();
+                    return;
+                }
+                if (selected < 1 || selected > files.size()) {
+                    System.out.println("❌ Invalid file number. Please enter a number between 1 and " + files.size() + ".");
                     return;
                 }
                 files = List.of(files.get(selected - 1));

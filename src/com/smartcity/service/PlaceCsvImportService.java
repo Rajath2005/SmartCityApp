@@ -5,6 +5,7 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -111,6 +112,8 @@ public class PlaceCsvImportService {
                 }
             }
             return places;
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
         }
     }
 

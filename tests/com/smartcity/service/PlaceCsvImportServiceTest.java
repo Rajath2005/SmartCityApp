@@ -92,6 +92,13 @@ class PlaceCsvImportServiceTest {
     }
 
     @Test
+    void rejectsUnterminatedQuotedField() {
+        assertThrows(IOException.class,
+            () -> parse(HEADER
+                + "1,\"Museum,Museum,Center,Description,48.7,21.2\n"));
+    }
+
+    @Test
     void acceptsEmptyDescription() throws IOException {
         var places = parse(HEADER + "1,Museum,Museum,Center,,48.7,21.2\n");
         assertEquals("", places.get(0).description());
