@@ -55,6 +55,28 @@ java -jar target/app.jar
 
 The starter schema seeds four places once and preserves existing records on repeat runs. For a larger practice directory, load the optional 50 places with `mysql -u root -p -e "source populate_dummy_data.sql"`. Older databases that lack the users table's email column need [the email migration](migrations/V2__add_email_column.sql) before loading the schema.
 
+### Run MySQL integration tests
+
+The default Maven build runs without a database. To include
+the MySQL integration tests, start a MySQL server and run:
+
+```shell
+mvn clean verify -Pintegration-tests
+```
+
+The integration tests support the following environment variables:
+
+| Variable | Default value |
+|---|---|
+| `JDBC_HOST` | `localhost` |
+| `JDBC_PORT` | `3306` |
+| `DB_USER` | `root` |
+| `DB_PASSWORD` | `root` |
+
+The integration tests automatically create and remove an
+isolated test database. In GitHub Actions, they run in a
+dedicated CI job with a MySQL service.
+
 ## First Java exercise
 
 1. In the user menu choose **4 · View place details** three times, opening IDs **1**, **3**, then **1**. Choose **5 · View recently viewed places**. You should see Central Park followed by City Museum, with one entry for each.
