@@ -47,6 +47,7 @@ public class SmartCityApp {
     private static final String CHECK_USERNAME_EXISTS_QUERY = "SELECT id FROM users WHERE username = ?";
     private static final String INSERT_USER_QUERY = "INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)";
     private static final String LOGIN_QUERY = "SELECT role FROM users WHERE username = ? AND password = ?";
+    private static final String SEARCH_BY_NAME_QUERY = "SELECT * FROM places WHERE LOWER(name) LIKE LOWER(?)";
     private static final String SEARCH_BY_CATEGORY_QUERY = "SELECT * FROM places WHERE LOWER(category) LIKE LOWER(?)";
     private static final String SEARCH_BY_LOCATION_QUERY = "SELECT * FROM places WHERE LOWER(location) LIKE LOWER(?)";
     private static final String INSERT_PLACE_QUERY = "INSERT INTO places (id, name, category, location, description, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -57,6 +58,8 @@ public class SmartCityApp {
     private static final String COUNT_PLACES_QUERY = "SELECT COUNT(*) FROM places";
     // Ordering by id makes the offset stable, so the same day always lands on the same place
     private static final String SELECT_PLACE_AT_OFFSET_QUERY = "SELECT * FROM places ORDER BY id LIMIT 1 OFFSET ?";
+    private static final String SELECT_PLACES_PAGE_QUERY = "SELECT * FROM places ORDER BY name ASC, id ASC LIMIT ? OFFSET ?";
+    private static final String SELECT_PLACES_BY_CATEGORY_QUERY = "SELECT * FROM places ORDER BY category ASC, name ASC, id ASC";
     private static final String COUNT_USERS_QUERY = "SELECT COUNT(*) FROM users";
     private static final String COUNT_PLACES_BY_CATEGORY_QUERY =
             "SELECT category, COUNT(*) AS cnt FROM places GROUP BY category ORDER BY cnt DESC, category ASC";
@@ -66,6 +69,9 @@ public class SmartCityApp {
     private static final String UPDATE_PASSWORD_QUERY = "UPDATE users SET password = ? WHERE id = ?";
 
     private static final String SHA256_HEX_PATTERN = "^[a-f0-9]{64}$";
+
+    // Number of places shown per page in "View All Places"
+    private static final int PAGE_SIZE = 5;
 
     // Layout of the City Stats box, measured in terminal columns
     private static final int STATS_BOX_WIDTH = 44;
@@ -133,7 +139,7 @@ public class SmartCityApp {
             System.out.println("❌ Could not connect to the database.");
             System.out.println("   Please check:");
             System.out.println("   1. Is MySQL running on your machine?");
-            System.out.println("   2. Did you run db_setup.sql to create the database?");
+            System.out.println("   2. Did you run db/schema.sql to create the database?");
             System.out.println("   3. Is your password correct?");
         }
         return conn;
@@ -1115,24 +1121,131 @@ public class SmartCityApp {
     }
 
     /**
-     * Queries the database for all places, ordered alphabetically by name,
-     * and prints them to standard output.
+     * Asks the user how they would like to view the places (all A-Z or
+     * grouped by category) and shows them that way.
      */
     private static void viewAllPlaces() {
-        String query = "SELECT * FROM places ORDER BY name ASC";
+        while (true) {
+            System.out.println("\nHow would you like to view?");
+            System.out.println("1. 🔤 View all (A-Z)");
+            System.out.println("2. 🏷️ View by category");
+            System.out.print("Enter your choice: ");
 
+            switch (scanner.nextLine().trim()) {
+                case "1":
+                    viewAllPlacesPaginated();
+                    return;
+                case "2":
+                    viewPlacesByCategory();
+                    return;
+                default:
+                    System.out.println("❌ Invalid choice. Please enter 1 or 2.");
+            }
+        }
+    }
+
+    /**
+     * Shows all places sorted by category and then by name, printing the
+     * category as a header each time it changes.
+     */
+    private static void viewPlacesByCategory() {
         try (Connection connection = getConnectionOrPrintError()) {
             if (connection == null) {
                 return;
             }
 
-            try (PreparedStatement pstmt = connection.prepareStatement(query);
+            try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACES_BY_CATEGORY_QUERY);
                  ResultSet resultSet = pstmt.executeQuery()) {
 
-                // Display header
-                System.out.println("\n🏙️  ===== ALL CITY ATTRACTIONS =====");
+                String currentCategory = null;
+
+                while (resultSet.next()) {
+                    String category = resultSet.getString("category");
+
+                    // MySQL sorts categories case-insensitively, so "park" and "Park" form one group
+                    if (currentCategory == null || !currentCategory.equalsIgnoreCase(category)) {
+                        currentCategory = category;
+                        System.out.println("\n" + categoryIcon(category) + " " + category.toUpperCase());
+                        System.out.println("-----------");
+                    }
+
+                    System.out.println("📍 " + resultSet.getString("name"));
+                    System.out.println("   Location: " + resultSet.getString("location"));
+                    System.out.println("   Description: " + resultSet.getString("description"));
+                }
+
+                if (currentCategory == null) {
+                    System.out.println("❌ No places available at the moment.");
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("❌ Error: Failed to fetch places from database.");
+            System.out.println("   Error message: " + e.getMessage());
+        }
+
+        // The user menu clears the screen when it is redrawn, so wait for the user first
+        System.out.print("\nPress Enter to return to the menu... ");
+        scanner.nextLine();
+    }
+
+    /**
+     * Shows all places ordered alphabetically by name, {@link #PAGE_SIZE} at a
+     * time, letting the user move between pages until they quit.
+     */
+    private static void viewAllPlacesPaginated() {
+        try (Connection connection = getConnectionOrPrintError()) {
+            if (connection == null) {
+                return;
+            }
+
+            int totalPlaces = countRows(connection, COUNT_PLACES_QUERY);
+            if (totalPlaces == 0) {
+                System.out.println("❌ No places available at the moment.");
+                return;
+            }
+
+            int totalPages = (totalPlaces + PAGE_SIZE - 1) / PAGE_SIZE;
+            int page = 0;
+
+            while (true) {
+                System.out.println("\n🏙️  ===== ALL CITY ATTRACTIONS (Page " + (page + 1) + " of " + totalPages + ") =====");
                 System.out.println("-".repeat(50));
-                placeResultPrintout(resultSet);
+
+                try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACES_PAGE_QUERY)) {
+                    pstmt.setInt(1, PAGE_SIZE);
+                    pstmt.setInt(2, page * PAGE_SIZE);
+                    try (ResultSet resultSet = pstmt.executeQuery()) {
+                        placeResultPrintout(resultSet);
+                    }
+                }
+
+                boolean isLastPage = page == totalPages - 1;
+                if (isLastPage) {
+                    System.out.println("🏁 End of results.");
+                }
+
+                System.out.print("[N]ext / [B]ack / [Q]uit: ");
+                switch (scanner.nextLine().trim().toUpperCase()) {
+                    case "N":
+                        if (isLastPage) {
+                            System.out.println("❌ You are already on the last page.");
+                        } else {
+                            page++;
+                        }
+                        break;
+                    case "B":
+                        if (page == 0) {
+                            System.out.println("❌ You are already on the first page.");
+                        } else {
+                            page--;
+                        }
+                        break;
+                    case "Q":
+                        return;
+                    default:
+                        System.out.println("❌ Invalid choice. Please enter N, B or Q.");
+                }
             }
 
         } catch (SQLException e) {
@@ -1169,7 +1282,7 @@ public class SmartCityApp {
 
     /**
      * Displays the search submenu loop, allowing the user to search places
-     * by category, search by location, or go back to the previous menu.
+     * by category, by location, by name, or go back to the previous menu.
      */
     private static void searchPlacesMenu() {
         boolean inSearchMenu = true;
@@ -1178,7 +1291,8 @@ public class SmartCityApp {
             System.out.println("\n===== Search Places =====");
             System.out.println("1. 🏷️ Search by category");
             System.out.println("2. 📌 Search by location");
-            System.out.println("3. ⬅️ Back");
+            System.out.println("3. 🔤 Search by name");
+            System.out.println("4. ⬅️ Back");
             System.out.print("Enter your choice: ");
 
             int choice = scanner.nextInt();
@@ -1194,11 +1308,15 @@ public class SmartCityApp {
                     searchByLocation();
                     break;
                 case 3:
+                    // Search places by name
+                    searchByName();
+                    break;
+                case 4:
                     // Return to user menu
                     inSearchMenu = false;
                     break;
                 default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 3.");
+                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 4.");
             }
         }
     }
@@ -1261,6 +1379,37 @@ public class SmartCityApp {
 
         } catch (SQLException e) {
             System.out.println("❌ Error: Failed to search places by location.");
+            System.out.println("   Error message: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Prompts the user for a name keyword and queries the database for
+     * all places whose name contains that keyword (case-insensitive),
+     * printing the matching results.
+     */
+    private static void searchByName() {
+        System.out.print("\nEnter place name to search: ");
+        String searchName = scanner.nextLine();
+
+        try (Connection connection = getConnectionOrPrintError()) {
+            if (connection == null) {
+                return;
+            }
+
+            try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_NAME_QUERY)) {
+                pstmt.setString(1, "%" + searchName + "%"); // Add wildcards for partial matching
+
+                try (ResultSet resultSet = pstmt.executeQuery()) {
+                    // Display search results
+                    System.out.println("\n🔍 Search Results for Name: " + searchName);
+                    System.out.println("-".repeat(50));
+                    placeResultPrintout(resultSet);
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("❌ Error: Failed to search places by name.");
             System.out.println("   Error message: " + e.getMessage());
         }
     }
