@@ -968,7 +968,7 @@ public class SmartCityApp {
             System.out.println("Enter your new password: ");
             String newPassword = scanner.nextLine();
 
-            if(!isValidPassword(newPassword)){
+            if(ValidationUtils.isValidPassword(newPassword)){
                 System.out.println("❌ Invalid new password.");
                 return;
             }
