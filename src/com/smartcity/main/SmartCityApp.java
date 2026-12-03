@@ -951,10 +951,10 @@ public class SmartCityApp {
             System.out.println("3. 🔍 Search places");
             System.out.println("4. 📖 View place details (by ID)");
             System.out.println("5. 🕒 View recently viewed places");
-            System.out.println("6. 📜 View recent searches");
-            System.out.println("7. 📍 View nearby services");
-            System.out.println("8. 🧭 Check navigation");
-            System.out.println("9. 🚪 Logout");
+            System.out.println("6. 📍 View nearby services");
+            System.out.println("7. 🧭 Check navigation");
+            System.out.println("8. 🚪 Logout");
+            System.out.println("9. 📜 View recent searches");
 
             System.out.print("Enter your choice: ");
 
@@ -978,19 +978,19 @@ public class SmartCityApp {
                     viewRecentlyViewedPlaces();
                     break;
                 case 6:
-                    viewRecentSearches();
-                    break;
-                case 7:
                     System.out.println("Finding nearby services...");
                     break;
-                case 8:
+                case 7:
                     System.out.println("Opening navigation...");
                     break;
-                case 9:
+                case 8:
                     System.out.println("Logging out. Goodbye!");
                     recentlyViewedManager.clear();
                     recentSearchesManager.clear();
                     inUserMenu = false;
+                    break;
+                case 9:
+                    viewRecentSearches();
                     break;
                 default:
                     System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 9.");
@@ -1091,15 +1091,18 @@ public class SmartCityApp {
         List<String> searchHistory = recentSearchesManager.getSearchHistory();
         if (searchHistory.isEmpty()) {
             System.out.println("\n📜 You haven't made any searches yet.");
-            return;
+        } else {
+            System.out.println("\n📜 ===== RECENT SEARCHES =====");
+            System.out.println("-".repeat(50));
+            for (int i = 0; i < searchHistory.size(); i++) {
+                System.out.println((i + 1) + ". 🔍 " + searchHistory.get(i));
+            }
+            System.out.println("-".repeat(50));
         }
 
-        System.out.println("\n📜 ===== RECENT SEARCHES =====");
-        System.out.println("-".repeat(50));
-        for (int i = 0; i < searchHistory.size(); i++) {
-            System.out.println((i + 1) + ". 🔍 " + searchHistory.get(i));
-        }
-        System.out.println("-".repeat(50));
+        // The user menu clears the screen when it is redrawn, so wait for the user first
+        System.out.print("\nPress Enter to return to the menu... ");
+        scanner.nextLine();
     }
 
     /**

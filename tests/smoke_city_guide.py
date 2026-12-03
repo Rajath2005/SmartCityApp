@@ -15,7 +15,7 @@ def main():
         "2", username, password, "",  # Continue past Place of the Day.
         "3", "3", "mUs", "4",  # Search by name, then return.
         "4", "1", "4", "3", "4", "1",  # View Central Park, City Museum, Central Park.
-        "5", "8", "3",  # Recently Viewed, log out, exit.
+        "5", "9", "", "8", "3",  # Recently Viewed, Recent Searches, log out, exit.
     ]
     command = sys.argv[1:] or ["java", "-jar", "target/app.jar"]
     result = subprocess.run(
@@ -40,6 +40,8 @@ def main():
         history = output.split("===== RECENTLY VIEWED PLACES =====", 1)[1].split("===== User Menu", 1)[0]
         names = [line.strip() for line in history.splitlines() if "Name:" in line]
         assert names == ["Name: Central Park", "Name: City Museum"]
+        recent_searches = output.split("===== RECENT SEARCHES =====", 1)[1].split("===== User Menu", 1)[0]
+        assert "mUs" in recent_searches
         assert "Exiting Smart City Guide. Goodbye!" in output
     except (IndexError, AssertionError):
         print(output, file=sys.stderr)
