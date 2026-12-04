@@ -1,93 +1,76 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { REPO } from '../data/staticData'
 
-const OWNER = 'Rajath2005'
-const REPO = 'SmartCityApp'
-const BASE = `https://api.github.com/repos/${OWNER}/${REPO}`
+const base = `https://api.github.com/repos/${REPO.owner}/${REPO.name}`
 
-const FALLBACK = {
-  stats: { stars: 8, forks: 20, open_issues: 36, watchers: 8 },
-  contributors: [
-    { login: 'Rajath2005', contributions: 34, avatar_url: `https://avatars.githubusercontent.com/u/168326104?v=4`, html_url: 'https://github.com/Rajath2005' },
-    { login: 'alexanderliberacion-cmd', contributions: 26, avatar_url: `https://avatars.githubusercontent.com/u/50545626?v=4`, html_url: 'https://github.com/alexanderliberacion-cmd' },
-    { login: 'cordeirops', contributions: 5, avatar_url: `https://avatars.githubusercontent.com/u/1?v=4`, html_url: 'https://github.com/cordeirops' },
-    { login: 'shikha033', contributions: 4, avatar_url: `https://avatars.githubusercontent.com/u/2?v=4`, html_url: 'https://github.com/shikha033' },
-    { login: 'sshrrutiiii', contributions: 4, avatar_url: `https://avatars.githubusercontent.com/u/3?v=4`, html_url: 'https://github.com/sshrrutiiii' },
-    { login: 'davidhrabcak', contributions: 3, avatar_url: `https://avatars.githubusercontent.com/u/4?v=4`, html_url: 'https://github.com/davidhrabcak' },
-    { login: 'polachandu', contributions: 3, avatar_url: `https://avatars.githubusercontent.com/u/5?v=4`, html_url: 'https://github.com/polachandu' },
-    { login: 'rajibul004', contributions: 2, avatar_url: `https://avatars.githubusercontent.com/u/6?v=4`, html_url: 'https://github.com/rajibul004' },
-  ],
-  issues: [],
+async function fetchGitHub(url, signal) {
+  const response = await fetch(url, { signal, headers: { Accept: 'application/vnd.github+json' } })
+  if (!response.ok) throw new Error(`GitHub API returned ${response.status}`)
+  return response
 }
 
-async function ghFetch(url) {
-  const res = await fetch(url, {
-    headers: { Accept: 'application/vnd.github+json' },
-  })
-  if (!res.ok) throw new Error(`GitHub API ${res.status}`)
-  return res.json()
+async function fetchPages(path, signal) {
+  let url = `${base}/${path}`
+  const items = []
+
+  while (url) {
+    const response = await fetchGitHub(url, signal)
+    items.push(...await response.json())
+    url = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/)?.[1]
+  }
+
+  return items
+}
+
+const load = {
+  async stats(signal) {
+    const response = await fetchGitHub(base, signal)
+    const { stargazers_count: stars, forks_count: forks } = await response.json()
+    return { stars, forks }
+  },
+  async contributors(signal) {
+    const contributors = await fetchPages('contributors?per_page=100', signal)
+    return contributors.filter(({ type, login }) => type !== 'Bot' && !login.includes('[bot]') && !login.includes('Copilot'))
+  },
+  async issues(signal) {
+    const issues = await fetchPages('issues?state=open&per_page=100&sort=updated&direction=desc', signal)
+    return issues.filter(issue => !issue.pull_request)
+  },
 }
 
 export function useGitHub() {
-  const [stats, setStats] = useState(null)
-  const [contributors, setContributors] = useState([])
-  const [issues, setIssues] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [data, setData] = useState({ stats: null, contributors: null, issues: null })
+  const [errors, setErrors] = useState({})
+  const requests = useRef({})
 
-  useEffect(() => {
-    let cancelled = false
+  const retry = useCallback(async (key) => {
+    requests.current[key]?.abort()
+    const controller = new AbortController()
+    requests.current[key] = controller
+    const timeout = setTimeout(() => controller.abort('timeout'), 12000)
+    setErrors(current => ({ ...current, [key]: false }))
 
-    async function fetchAll() {
-      const [repoResult, contributorsResult, issuesResult] = await Promise.allSettled([
-        ghFetch(BASE),
-        ghFetch(`${BASE}/contributors?per_page=20`),
-        ghFetch(`${BASE}/issues?state=open&per_page=50&direction=asc`),
-      ])
-
-      if (cancelled) return
-
-      // Repo stats — fall back independently
-      if (repoResult.status === 'fulfilled') {
-        const d = repoResult.value
-        setStats({
-          stars: d.stargazers_count,
-          forks: d.forks_count,
-          open_issues: d.open_issues_count,
-          watchers: d.watchers_count,
-        })
-      } else {
-        console.warn('GitHub repo fetch failed, using fallback stats:', repoResult.reason?.message)
-        setStats(FALLBACK.stats)
-        setError(repoResult.reason?.message)
-      }
-
-      // Contributors — fall back independently
-      if (contributorsResult.status === 'fulfilled') {
-        const humans = contributorsResult.value.filter(
-          (c) => !c.login.includes('[bot]') && !c.login.includes('Copilot')
-        )
-        setContributors(humans)
-      } else {
-        console.warn('GitHub contributors fetch failed, using fallback:', contributorsResult.reason?.message)
-        setContributors(FALLBACK.contributors)
-      }
-
-      // Issues — fall back independently
-      if (issuesResult.status === 'fulfilled') {
-        // Filter out PRs (they appear in issues endpoint)
-        const actualIssues = issuesResult.value.filter((i) => !i.pull_request)
-        setIssues(actualIssues)
-      } else {
-        console.warn('GitHub issues fetch failed, using fallback:', issuesResult.reason?.message)
-        setIssues(FALLBACK.issues)
-      }
-
-      if (!cancelled) setLoading(false)
+    try {
+      const result = await load[key](controller.signal)
+      if (requests.current[key] === controller) setData(current => ({ ...current, [key]: result }))
+    } catch {
+      if (requests.current[key] === controller) setErrors(current => ({ ...current, [key]: true }))
+    } finally {
+      clearTimeout(timeout)
     }
-
-    fetchAll()
-    return () => { cancelled = true }
   }, [])
 
-  return { stats, contributors, issues, loading, error }
+  useEffect(() => {
+    const pending = requests.current
+    Object.keys(load).forEach(retry)
+    return () => {
+      for (const key of Object.keys(pending)) {
+        const controller = pending[key]
+        delete pending[key]
+        controller.abort()
+      }
+    }
+  }, [retry])
+
+  return { ...data, errors, retry }
 }
