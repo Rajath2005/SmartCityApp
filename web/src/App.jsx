@@ -5,12 +5,13 @@ import IssueBrowser from './components/IssueBrowser'
 import ProjectDetails from './components/ProjectDetails'
 import CityWalkthrough from './components/CityWalkthrough'
 import CityScenes from './components/CityScenes'
+import TerminalFilm from './components/TerminalFilm'
 
 const navigation = [
   ['city-scenes', 'City guide'],
   ['project', 'Architecture'],
+  ['documentation', 'Docs'],
   ['issues', 'Open issues'],
-  ['contributors', 'Community'],
 ]
 
 function Wordmark() {
@@ -29,11 +30,11 @@ function Header() {
   const menuButton = useRef(null)
 
   useEffect(() => {
-    const sections = navigation.map(([id]) => document.getElementById(id))
+    const sections = navigation.map(([id]) => document.getElementById(id)).reverse()
     let frame
     function trackSection() {
       const readingLine = header.current.offsetHeight + 110
-      const current = sections.findLast(section => section && section.getBoundingClientRect().top <= readingLine)
+      const current = sections.find(section => section && section.getBoundingClientRect().top <= readingLine)
       setActiveSection(current?.id ?? '')
       frame = undefined
     }
@@ -85,7 +86,31 @@ function GitHubIcon() {
   )
 }
 
-function Hero({ stats, contributors, issues, errors }) {
+function Hero() {
+  return (
+    <div className="wrap hero-shell">
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-art" aria-hidden="true" />
+        <div className="hero-content">
+          <p className="eyebrow hero-kicker"><span /> An open-source city guide</p>
+          <h1 id="hero-title"><span>Find places.</span><em>Learn Java.</em></h1>
+          <p className="hero-description">Finding a place is harder when you remember only part of its name. Smart City App puts sample attractions in one searchable directory you can explore from a Java terminal.</p>
+          <div className="hero-actions">
+            <a className="button button-lime hero-cta" href="#terminal-film">Watch the terminal demo <span className="arrow arrow-down-right" aria-hidden="true" /></a>
+            <a className="hero-secondary" href="#walkthrough">Try the walkthrough <span className="arrow arrow-down" aria-hidden="true" /></a>
+          </div>
+        </div>
+        <a className="hero-directory" href="#city-scenes">
+          <span className="hero-directory-icon" aria-hidden="true"><span /></span>
+          <span>Browse the city directory</span>
+          <span className="arrow arrow-down" aria-hidden="true" />
+        </a>
+      </section>
+    </div>
+  )
+}
+
+function RepositoryStats({ stats, contributors, issues, errors }) {
   const metrics = [
     ['Stars', stats?.stars],
     ['Forks', stats?.forks],
@@ -97,23 +122,6 @@ function Hero({ stats, contributors, issues, errors }) {
 
   return (
     <div className="wrap">
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-art" aria-hidden="true" />
-        <div className="hero-content">
-          <p className="eyebrow hero-kicker"><span /> An open-source city guide</p>
-          <h1 id="hero-title"><span>Explore a city.</span><em>Learn Java.</em></h1>
-          <p className="hero-description">Search local attractions in a Java terminal. See how the app works, practice data structures, and contribute on GitHub.</p>
-          <div className="hero-actions">
-            <a className="button button-lime hero-cta" href="#walkthrough">Try the walkthrough <span className="arrow arrow-down-right" aria-hidden="true" /></a>
-            <a className="hero-secondary" href="#project">See how it works <span className="arrow arrow-down" aria-hidden="true" /></a>
-          </div>
-        </div>
-        <a className="hero-directory" href="#city-scenes">
-          <span className="hero-directory-icon" aria-hidden="true"><span /></span>
-          <span>Browse the city directory</span>
-          <span className="arrow arrow-down" aria-hidden="true" />
-        </a>
-      </section>
       <section className="repo-bar" aria-label="Repository statistics">
         <div className="repo-summary">
           <a href={REPO.url}><GitHubIcon /> SmartCityApp <span className="arrow arrow-up-right" aria-hidden="true" /></a>
@@ -238,10 +246,12 @@ export default function App() {
       <div id="top" />
       <Header />
       <main id="main" tabIndex={-1}>
-        <Hero stats={stats} contributors={contributors} issues={issues} errors={errors} />
+        <Hero />
+        <TerminalFilm />
         <CityScenes />
         <CityWalkthrough />
         <ProjectDetails />
+        <RepositoryStats stats={stats} contributors={contributors} issues={issues} errors={errors} />
         <IssueBrowser issues={issues} error={errors.issues} onRetry={() => retry('issues')} />
         <ContributionGuide />
         <Community contributors={contributors} error={errors.contributors} />
@@ -252,6 +262,7 @@ export default function App() {
           <Wordmark />
           <p>The contributor site for SmartCityApp.</p>
           <nav aria-label="Footer navigation">
+            <a href="#contributors">Community</a>
             <a href={`${REPO.url}/blob/main/LICENSE`}>MIT License <span className="arrow arrow-up-right" aria-hidden="true" /></a>
             <a href={REPO.url}>GitHub <span className="arrow arrow-up-right" aria-hidden="true" /></a>
           </nav>

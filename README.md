@@ -1,6 +1,6 @@
 # Smart City Guide
 
-Explore a city from a Java terminal. Visitors can see city statistics. Registered users can search attractions and revisit places they have opened. Administrators maintain the directory. The [contributor website](https://smartcity-opensource.netlify.app/) tracks the open-source project.
+Finding an attraction is harder when you remember only part of its name. Smart City Guide keeps places in a searchable directory you can use from a Java terminal. Visitors can see city statistics. Registered users can search by name, category, or location and revisit places they have opened. Administrators maintain the directory. The [contributor website](https://smartcity-opensource.netlify.app/) tracks the open-source project.
 
 ## Getting started
 
@@ -65,7 +65,13 @@ The starter schema seeds four places once and preserves existing records on repe
 
 The CLI reads menu choices in `SmartCityApp.java` and uses JDBC to query MySQL. The Recently Viewed history lives in memory and clears on logout.
 
-![Smart City Guide architecture and flow](Assets/SmartCity.drawio.png)
+```mermaid
+flowchart LR
+    User["Terminal user"] --> CLI["Java menu and search"]
+    CLI --> JDBC["JDBC connection"]
+    JDBC --> DB["MySQL: users and places"]
+    CLI --> History["Recent place IDs in memory"]
+```
 
 ```text
 SmartCityGuide/
@@ -78,6 +84,22 @@ SmartCityGuide/
 ├── db/schema.sql           # Database schema and sample data
 └── docker-compose.yml      # Container orchestration
 ```
+
+## Contributor website
+
+The React portal explains the Java project and pulls repository activity from GitHub. Its interactive terminal walkthrough uses the starter database records. The 22-second Brag film uses excerpts from a real Java session against MySQL 8.4, with English captions and a transcript.
+
+To run the portal from the repository root:
+
+```shell
+cd web
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Run `npm run build` in `web/` to produce the static site in `web/dist/`. Netlify uses the repository’s [build configuration](netlify.toml).
+
+The film’s soundtrack is *Happy Beats / Business Moves Vol. 11* by [Sascha Ende](https://ende.app/en), excerpted and faded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## DSA Learning Program
 
