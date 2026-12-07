@@ -7,7 +7,7 @@ export default function WalkthroughVideo() {
   const video = useRef(null)
 
   return (
-    <div className="wrap walkthrough-video">
+    <div className="walkthrough-video">
       <button type="button" className="video-trigger" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
         <span className="play-icon" aria-hidden="true" />
         <span>Watch the demo</span>

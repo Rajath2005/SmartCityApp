@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import WalkthroughVideo from './WalkthroughVideo'
 import './CityWalkthrough.css'
 
 const steps = [
@@ -72,9 +73,12 @@ export default function CityWalkthrough() {
           <p className="eyebrow">Interactive walkthrough</p>
           <h2 id="walkthrough-title">Try the city guide.</h2>
         </div>
-        <a className="text-link" href="#run-locally">
-          Run it locally <span className="arrow arrow-down" aria-hidden="true" />
-        </a>
+        <div className="walkthrough-actions">
+          <a className="text-link" href="#run-locally">
+            Run it locally <span className="arrow arrow-down" aria-hidden="true" />
+          </a>
+          <WalkthroughVideo />
+        </div>
       </div>
       <p className="section-intro">Visitors can see city statistics. Signed-in users can search and revisit attractions. Administrators maintain the directory.</p>
       <div className="walkthrough-layout">

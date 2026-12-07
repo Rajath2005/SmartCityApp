@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { REPO } from './data/staticData'
 import { useGitHub } from './hooks/useGitHub'
 import IssueBrowser from './components/IssueBrowser'
 import ProjectDetails from './components/ProjectDetails'
 import CityWalkthrough from './components/CityWalkthrough'
-import WalkthroughVideo from './components/WalkthroughVideo'
+import CityScenes from './components/CityScenes'
 
 const navigation = [
-  ['walkthrough', 'City guide'],
+  ['city-scenes', 'City guide'],
   ['project', 'Architecture'],
   ['issues', 'Open issues'],
   ['contributors', 'Community'],
@@ -24,7 +24,31 @@ function Wordmark() {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [activeSection, setActiveSection] = useState('')
+  const header = useRef(null)
   const menuButton = useRef(null)
+
+  useEffect(() => {
+    const sections = navigation.map(([id]) => document.getElementById(id))
+    let frame
+    function trackSection() {
+      const readingLine = header.current.offsetHeight + 110
+      const current = sections.findLast(section => section && section.getBoundingClientRect().top <= readingLine)
+      setActiveSection(current?.id ?? '')
+      frame = undefined
+    }
+    function scheduleUpdate() {
+      if (frame === undefined) frame = requestAnimationFrame(trackSection)
+    }
+    scheduleUpdate()
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate)
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+    }
+  }, [])
 
   function closeOnEscape(event) {
     if (event.key === 'Escape' && menuOpen) {
@@ -34,7 +58,7 @@ function Header() {
   }
 
   return (
-    <header className="site-header" onKeyDown={closeOnEscape}>
+    <header className="site-header" ref={header} onKeyDown={closeOnEscape}>
       <div className="wrap nav-inner">
         <Wordmark />
         <button className="menu-toggle" ref={menuButton} type="button" aria-expanded={menuOpen}
@@ -43,7 +67,8 @@ function Header() {
         </button>
         <nav id="site-nav" className={menuOpen ? 'nav-links is-open' : 'nav-links'} aria-label="Main navigation">
           {navigation.map(([id, label]) => (
-            <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}>{label}</a>
+            <a key={id} href={`#${id}`} aria-current={activeSection === id ? 'location' : undefined}
+              onClick={() => setMenuOpen(false)}>{label}</a>
           ))}
         </nav>
         <a className="repo-link" href={REPO.url}><GitHubIcon /> GitHub <span className="arrow arrow-up-right" aria-hidden="true" /></a>
@@ -83,6 +108,11 @@ function Hero({ stats, contributors, issues, errors }) {
             <a className="hero-secondary" href="#project">See how it works <span className="arrow arrow-down" aria-hidden="true" /></a>
           </div>
         </div>
+        <a className="hero-directory" href="#city-scenes">
+          <span className="hero-directory-icon" aria-hidden="true"><span /></span>
+          <span>Browse the city directory</span>
+          <span className="arrow arrow-down" aria-hidden="true" />
+        </a>
       </section>
       <section className="repo-bar" aria-label="Repository statistics">
         <div className="repo-summary">
@@ -209,8 +239,8 @@ export default function App() {
       <Header />
       <main id="main" tabIndex={-1}>
         <Hero stats={stats} contributors={contributors} issues={issues} errors={errors} />
+        <CityScenes />
         <CityWalkthrough />
-        <WalkthroughVideo />
         <ProjectDetails />
         <IssueBrowser issues={issues} error={errors.issues} onRetry={() => retry('issues')} />
         <ContributionGuide />
