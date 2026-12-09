@@ -1,0 +1,20 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.400
+[Instrumental music]
+Run java -jar target/app.jar. The Java menu opens.
+
+00:00:04.400 --> 00:00:08.600
+Choose 0 to view city statistics: four attractions and one starter user.
+
+00:00:08.600 --> 00:00:14.800
+After sign-in, choose Search by name.
+Entering “mUs” finds City Museum in Old Town.
+
+00:00:14.800 --> 00:00:19.000
+Recently viewed lists Central Park first after a repeat visit.
+City Museum is next.
+
+00:00:19.000 --> 00:00:22.000
+Smart City App. Explore a city. Learn Java.
+github.com/Rajath2005/SmartCityApp

@@ -1,0 +1,269 @@
+.architecture-flow {
+  --diagram-connector-size: clamp(15px, 2.4vw, 34px);
+  padding: clamp(17px, 3.3vw, 40px);
+  border: 1px solid #31427a;
+  border-radius: 12px;
+  background: #142151;
+  color: var(--white);
+}
+
+.architecture-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+
+.architecture-head h3 {
+  margin-top: 5px;
+  font-size: clamp(1.75rem, 4.5vw, 3.1rem);
+  line-height: 1.04;
+  letter-spacing: -.06em;
+}
+
+.architecture-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #54608a;
+  border-radius: 9px;
+  background: #102047;
+}
+
+.architecture-switch button {
+  min-height: 37px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #e3e8fb;
+  font-size: .78rem;
+  font-weight: 750;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.architecture-switch button:hover { border-color: #7988ac; }
+
+.architecture-switch button[aria-pressed="true"] {
+  background: #f2f3fc;
+  color: #142151;
+}
+
+.architecture-panel { margin-top: 19px; }
+
+.architecture-description {
+  max-width: 64ch;
+  color: #d9e1f9;
+  font-size: .9rem;
+  line-height: 1.6;
+}
+
+.architecture-steps {
+  display: flex;
+  margin-block: 20px 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-step {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.architecture-step:last-child { flex-grow: .93; }
+
+.architecture-step button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: clamp(6px, 1.1vw, 15px);
+  min-width: 0;
+  min-height: 72px;
+  padding: 9px clamp(7px, 1.1vw, 13px);
+  text-align: left;
+  border: 1px solid #586698;
+  border-radius: 9px;
+  background: #1f3267;
+  color: #fcfcff;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.architecture-step button:hover { border-color: #a7b5e3; }
+
+.architecture-step button[aria-pressed="true"] {
+  border-color: #daee89;
+  background: #2a3d6b;
+  box-shadow: inset 0 0 0 1px #daee89;
+}
+
+.architecture-icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  color: #c7d3f6;
+  transition: color .2s ease, transform .25s cubic-bezier(.22, 1, .36, 1);
+}
+
+.architecture-step button[aria-pressed="true"] .architecture-icon {
+  color: var(--lime);
+  transform: translateY(-2px);
+}
+
+.architecture-step-label,
+.architecture-step-hint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.architecture-step-label {
+  font-weight: 800;
+  font-size: clamp(.78rem, 1.15vw, .92rem);
+}
+
+.architecture-step-hint {
+  margin-top: 3px;
+  color: #d9e1f9;
+  font-size: .72rem;
+}
+
+.architecture-connector {
+  position: relative;
+  flex: 0 0 var(--diagram-connector-size);
+  height: 1px;
+  background: #929eca;
+  color: #929eca;
+}
+
+.architecture-connector::before {
+  position: absolute;
+  top: -2px;
+  right: 1px;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-top: 1px solid currentColor;
+  transform: rotate(45deg);
+  content: '';
+}
+
+.architecture-connector[data-selected="true"] {
+  background: #d2e788;
+  color: #d2e788;
+}
+
+.architecture-connector[data-selected="true"]::after {
+  position: absolute;
+  top: -2px;
+  left: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f2ff9b;
+  opacity: 0;
+  content: '';
+  animation: architecture-send .46s cubic-bezier(.2, .7, .48, 1) both;
+}
+
+.architecture-detail {
+  padding: clamp(15px, 2.1vw, 24px);
+  border: 1px solid #415285;
+  border-radius: 9px;
+  background: #101b41;
+}
+
+.architecture-detail-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(128px, .34fr);
+  gap: 14px 25px;
+  font-size: .84rem;
+  line-height: 1.6;
+  color: #d9e1f9;
+  animation: architecture-detail .28s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.architecture-detail-title {
+  margin-bottom: 4px;
+  font-size: 1.03rem;
+  font-weight: 800;
+  color: #fcfcff;
+}
+
+.architecture-detail code {
+  display: block;
+  width: fit-content;
+  margin-top: 9px;
+  padding: 5px 8px;
+  border: 1px solid #405085;
+  border-radius: 5px;
+  background: #192650;
+  color: #f0f6bc;
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.architecture-detail ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  align-self: center;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-detail a {
+  color: var(--lime);
+  font-family: var(--mono);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.architecture-detail a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.architecture-flow :is(button, a):focus-visible { outline-color: #ecffa2; }
+
+@keyframes architecture-detail {
+  from { opacity: .45; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes architecture-send {
+  0% { opacity: 0; transform: translateX(0); }
+  25% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(calc(var(--diagram-connector-size) - 6px)); }
+}
+
+@media (max-width: 730px) {
+  .architecture-steps { flex-direction: column; }
+  .architecture-step,
+  .architecture-step:last-child {
+    flex: initial;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .architecture-step button { width: 100%; min-height: 54px; padding-inline: 12px; gap: 11px; }
+  .architecture-connector {
+    width: var(--diagram-connector-size);
+    align-self: flex-start;
+    margin: 8px 0 9px 12px;
+    transform: translateX(3px) rotate(90deg);
+    height: 1px;
+    flex: initial;
+  }
+}
+
+@media (max-width: 495px) {
+  .architecture-switch { width: 100%; }
+  .architecture-switch button { flex: 1 1 auto; }
+  .architecture-detail-content { grid-template-columns: 1fr; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .architecture-flow * { animation: none !important; transition: none !important; }
+  .architecture-step button[aria-pressed="true"] .architecture-icon { transform: none; }
+}
