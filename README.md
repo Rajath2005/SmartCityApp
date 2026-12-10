@@ -8,6 +8,7 @@ You remember part of an attraction’s name, but you still need to find it and g
 [![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-172c83)](https://dev.mysql.com/doc/refman/8.4/en/)
 [![Java CI](https://github.com/Rajath2005/SmartCityApp/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/Rajath2005/SmartCityApp/actions/workflows/ci.yaml)
 [![MIT license](https://img.shields.io/badge/License-MIT-172c83)](LICENSE)
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/rajath2005/smartcityapp?utm_source=readme&utm_medium=badge)
 
 [Watch the 22-second terminal demo](https://frontend-redesign-preview--smartcity-opensource.netlify.app/#terminal-film) · [Run it locally](#getting-started) · [Explore the architecture](#architecture) · [Find a first issue](#contribute)
 
@@ -92,6 +93,8 @@ java -jar target/app.jar
 The [starter schema](db/schema.sql) preserves existing records on repeat runs. For a larger practice directory, load [the optional 50 places](populate_dummy_data.sql) with `mysql -u root -p -e "source populate_dummy_data.sql"`. If an older database lacks the users table’s email column, apply the [email migration](migrations/V2__add_email_column.sql) before loading the schema.
 
 ## Architecture
+
+[![Architecture diagram of rajath2005/smartcityapp](https://gitdiagram.com/rajath2005/smartcityapp/diagram.png)](https://gitdiagram.com/rajath2005/smartcityapp?utm_source=readme&utm_medium=picture)
 
 ### What runs where
 
