@@ -115,6 +115,10 @@ flowchart LR
     end
 ```
 
+### Full architecture diagram
+
+[![Detailed Smart City App architecture showing the Java CLI, MySQL, SMTP, and React contributor portal](Assets/smartcityapp-architecture.png)](Assets/smartcityapp-architecture.png)
+
 ### From a search to a recent place
 
 Searching and opening details are separate actions. The name search returns matching places. Opening a place by ID records it in the current session’s history after a successful lookup.
