@@ -26,6 +26,8 @@ import com.smartcity.commands.MainMenuCommands.ViewStatsCommand;
 import com.smartcity.commands.UserMenuComands.ExploreCityAttractionsCommand;
 import com.smartcity.commands.UserMenuComands.NavigationCommand;
 import com.smartcity.commands.UserMenuComands.NearbyServicesCommand;
+import com.smartcity.commands.UserMenuComands.SearchByCategoryCommand;
+import com.smartcity.commands.UserMenuComands.SearchByLocationCommand;
 import com.smartcity.commands.UserMenuComands.SearchPlacesCommand;
 import com.smartcity.commands.UserMenuComands.ViewPlacesByIdCommand;
 import com.smartcity.commands.UserMenuComands.ViewPlaceDetailsCommand;
@@ -77,7 +79,7 @@ public class SmartCityApp
         registerCommands();
 
         boolean isRunning = true;
-        
+
         // Loop to repeatedly show menu until user exits
         while (isRunning) {
             displayMenu();
@@ -481,7 +483,6 @@ public class SmartCityApp
     //             }
     //         }
 
-    
 
     //     while (inResourceMenu) {
     //         System.out.println("\n===== Manage City Resources =====");
@@ -517,7 +518,6 @@ public class SmartCityApp
     //     }
     // }
 
-    
 
 
     // /**
@@ -671,7 +671,6 @@ public class SmartCityApp
     //         System.out.println("   Error message: " + e.getMessage());
     //     }
     // }
-
 
     // /**
     //  * Prompts the admin for a place ID and deletes the corresponding place

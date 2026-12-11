@@ -22,7 +22,7 @@ public class SearchByCategoryCommand implements Command {
     public SearchByCategoryCommand(Scanner scanner) {
         this.scanner = scanner;
     }
-    
+
     @Override
     public void execute() {
         System.out.print("\nEnter category to search: ");

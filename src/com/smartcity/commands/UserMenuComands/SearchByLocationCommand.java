@@ -11,15 +11,15 @@ import com.smartcity.main.SmartCityApp;
 
 /* Command to search places by location */
 public class SearchByLocationCommand implements Command {
-    
+
     private static final String SEARCH_BY_LOCATION_QUERY = "SELECT * FROM places WHERE LOWER(location) LIKE LOWER(?)";
-    
+
     private final Scanner scanner;
 
     public SearchByLocationCommand() {
         this(new Scanner(System.in));
     }
-    
+
     /**
      * Constructor to initialize the SearchByLocationCommand with a Scanner.
      *
@@ -28,7 +28,7 @@ public class SearchByLocationCommand implements Command {
     public SearchByLocationCommand(Scanner scanner) {
         this.scanner = scanner;
     }
-    
+
     /**
      * Executes the command to search places by location.
      * Prompts the user for a location, queries the database, and displays the results.
