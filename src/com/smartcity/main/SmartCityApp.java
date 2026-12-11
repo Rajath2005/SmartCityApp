@@ -2,22 +2,39 @@ package com.smartcity.main;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.InputMismatchException;
-import java.util.List;
 import java.util.Scanner;
 import java.util.SplittableRandom;
 
+import com.smartcity.commands.AdminMenuCommands.LogoutCommand;
+import com.smartcity.commands.AdminMenuCommands.AddPlaceCommand;
+import com.smartcity.commands.AdminMenuCommands.DeletePlaceCommand;
+import com.smartcity.commands.AdminMenuCommands.ManageCityResourcesCommand;
+import com.smartcity.commands.AdminMenuCommands.UpdatePlaceCommand;
+import com.smartcity.commands.AdminMenuCommands.ViewSystemLogsCommand;
+import com.smartcity.commands.AdminMenuCommands.ViewUsersCommand;
+import com.smartcity.commands.CommandInvoker;
+import com.smartcity.commands.MainMenuCommands.ExitCommand;
+import com.smartcity.commands.MainMenuCommands.LoginCommand;
+import com.smartcity.commands.MainMenuCommands.RegisterCommand;
+import com.smartcity.commands.MainMenuCommands.ViewStatsCommand;
+import com.smartcity.commands.UserMenuComands.ExploreCityAttractionsCommand;
+import com.smartcity.commands.UserMenuComands.NavigationCommand;
+import com.smartcity.commands.UserMenuComands.NearbyServicesCommand;
+import com.smartcity.commands.UserMenuComands.SearchByCategoryCommand;
+import com.smartcity.commands.UserMenuComands.SearchByLocationCommand;
+import com.smartcity.commands.UserMenuComands.SearchPlacesCommand;
+import com.smartcity.commands.UserMenuComands.ViewPlacesByIdCommand;
+import com.smartcity.commands.UserMenuComands.ViewPlaceDetailsCommand;
+import com.smartcity.commands.UserMenuComands.ViewRecentlyViewedPlacesCommand;
 import com.smartcity.db.DBConnection;
 import com.smartcity.model.Place;
-import com.smartcity.service.EmailService;
 import com.smartcity.structures.RecentlyViewedManager;
-import com.smartcity.util.ValidationUtils;
 
 /**
  * The main entry point for the Smart City Guide application.
@@ -31,50 +48,22 @@ import com.smartcity.util.ValidationUtils;
  * @author Rajath2005 (Original Creator)
  * @version 1.0
  */
-public class SmartCityApp {
+public class SmartCityApp
+ {
     // Scanner object shared across methods
     private final static Scanner scanner = new Scanner(System.in);
 
-    // Recently Viewed Places Manager
-    private static final RecentlyViewedManager recentlyViewedManager = new RecentlyViewedManager();
+    private static CommandInvoker mainMenuInvoker = new CommandInvoker(scanner);
+    private static CommandInvoker userMenuInvoker = new CommandInvoker(scanner);
+    private static CommandInvoker adminMenuInvoker = new CommandInvoker(scanner);
+    private static final RecentlyViewedManager recentlyViewedManager =
+            new RecentlyViewedManager();
 
-    // SQL Query Constants
-    private static final String CHECK_USERNAME_EXISTS_QUERY = "SELECT id FROM users WHERE username = ?";
-    private static final String INSERT_USER_QUERY = "INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)";
-    private static final String LOGIN_QUERY = "SELECT role FROM users WHERE username = ? AND password = ?";
-    private static final String SEARCH_BY_NAME_QUERY = "SELECT * FROM places WHERE LOWER(name) LIKE LOWER(?)";
-    private static final String SEARCH_BY_CATEGORY_QUERY = "SELECT * FROM places WHERE LOWER(category) LIKE LOWER(?)";
-    private static final String SEARCH_BY_LOCATION_QUERY = "SELECT * FROM places WHERE LOWER(location) LIKE LOWER(?)";
-    private static final String INSERT_PLACE_QUERY = "INSERT INTO places (id, name, category, location, description, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)";
-    private static final String SELECT_PLACE_BY_ID_QUERY = "SELECT * FROM places WHERE id = ?";
-    private static final String UPDATE_PLACE_QUERY = "UPDATE places SET name = ?, category = ?, location = ?, description = ?, latitude = ?, longitude = ? WHERE id = ?";
-    private static final String DELETE_PLACE_QUERY = "DELETE FROM places WHERE id = ?";
     private static final String SELECT_ALL_CREDENTIALS_QUERY = "SELECT id, password FROM users";
-    private static final String COUNT_PLACES_QUERY = "SELECT COUNT(*) FROM places";
-    // Ordering by id makes the offset stable, so the same day always lands on the same place
-    private static final String SELECT_PLACE_AT_OFFSET_QUERY = "SELECT * FROM places ORDER BY id LIMIT 1 OFFSET ?";
-    private static final String SELECT_PLACES_PAGE_QUERY = "SELECT * FROM places ORDER BY name ASC, id ASC LIMIT ? OFFSET ?";
-    private static final String SELECT_PLACES_BY_CATEGORY_QUERY = "SELECT * FROM places ORDER BY category ASC, name ASC, id ASC";
-    private static final String COUNT_USERS_QUERY = "SELECT COUNT(*) FROM users";
-    private static final String COUNT_PLACES_BY_CATEGORY_QUERY =
-            "SELECT category, COUNT(*) AS cnt FROM places GROUP BY category ORDER BY cnt DESC, category ASC";
-    private static final String MOST_POPULAR_LOCATION_QUERY =
-            "SELECT location, COUNT(*) AS cnt FROM places GROUP BY location ORDER BY cnt DESC LIMIT 1";
 
     private static final String UPDATE_PASSWORD_QUERY = "UPDATE users SET password = ? WHERE id = ?";
 
     private static final String SHA256_HEX_PATTERN = "^[a-f0-9]{64}$";
-
-    // Number of places shown per page in "View All Places"
-    private static final int PAGE_SIZE = 5;
-
-    // Layout of the City Stats box, measured in terminal columns
-    private static final int STATS_BOX_WIDTH = 44;
-    private static final int STATS_LABEL_COLUMN = 27;
-
-    // Layout of the Place of the Day card, measured in terminal columns
-    private static final int PLACE_CARD_WIDTH = 46;
-    private static final int PLACE_CARD_COLON_COLUMN = 16;
 
     /**
      * Application entry point. Starts the Smart City Guide CLI, runs a
@@ -87,62 +76,71 @@ public class SmartCityApp {
         System.out.println("Smart City Guide Started Successfully");
 
         migrateExistingPlaintextPasswords();
+        registerCommands();
 
         boolean isRunning = true;
 
         // Loop to repeatedly show menu until user exits
         while (isRunning) {
             displayMenu();
+            // Dispatch the selected action through the command invoker.
+            try {
+                int choice = Integer.parseInt(scanner.nextLine().trim());
+                if (choice < 0 || choice > 3) {
+                    System.out.println("❌ Invalid choice '" + choice
+                            + "'. Please enter a number between 0 and 3.");
+                    continue;
+                }
 
-            // Get user's choice
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // Clear the newline character from input buffer
-
-            // Handle user choice
-            switch (choice) {
-                case 0:
-                    showCityStats();
-                    break;
-                case 1:
-                    register();
-                    break;
-                case 2:
-                    login();
-                    break;
-                case 3:
-                    System.out.println("Exiting Smart City Guide. Goodbye!");
-                    EmailService.shutdownExecutor();
-                    isRunning = false;
-                    break;
-                default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 0 and 3.");
+                mainMenuInvoker.executeCommand(choice);
+                isRunning = choice != 3;
+            } catch (NumberFormatException e) {
+                System.out.println("❌ Invalid choice. Please enter a number between 0 and 3.");
             }
         }
-
-        scanner.close();
     }
 
+
+    private static void registerCommands() {
+        mainMenuInvoker.registerCommand(0, new ViewStatsCommand(scanner));
+        mainMenuInvoker.registerCommand(1, new RegisterCommand(scanner));
+        mainMenuInvoker.registerCommand(2, new LoginCommand(scanner));
+        mainMenuInvoker.registerCommand(3, new ExitCommand());
+
+        adminMenuInvoker.registerCommand(1, new ViewUsersCommand());
+        adminMenuInvoker.registerCommand(2, new ManageCityResourcesCommand(scanner));
+        adminMenuInvoker.registerCommand(3, new ViewSystemLogsCommand());
+
+        userMenuInvoker.registerCommand(1,
+                new ExploreCityAttractionsCommand(scanner));
+        userMenuInvoker.registerCommand(2, new ViewPlacesByIdCommand());
+        userMenuInvoker.registerCommand(3, new SearchPlacesCommand(scanner));
+        userMenuInvoker.registerCommand(4, new ViewPlaceDetailsCommand(scanner));
+        userMenuInvoker.registerCommand(5, new ViewRecentlyViewedPlacesCommand());
+        userMenuInvoker.registerCommand(6, new NearbyServicesCommand());
+        userMenuInvoker.registerCommand(7, new NavigationCommand());
+    }
     /**
      * Gets a database connection and prints a helpful error message if the
      * connection attempt fails.
      *
      * @return a valid {@link Connection}, or {@code null} if the connection failed
      */
-    private static Connection getConnectionOrPrintError() {
+    public static Connection getConnectionOrPrintError() {
         Connection conn = DBConnection.getConnection();
         if (conn == null) {
             System.out.println("❌ Could not connect to the database.");
             System.out.println("   Please check:");
             System.out.println("   1. Is MySQL running on your machine?");
-            System.out.println("   2. Did you run db/schema.sql to create the database?");
+            System.out.println("   2. Did you run db_setup.sql to create the database?");
             System.out.println("   3. Is your password correct?");
         }
         return conn;
     }
 
     /**
-     * Clears the screen and prints the main menu options (View City Stats,
-     * Register, Login, Exit) to standard output.
+     * Clears the screen and prints the main menu options (Register, Login, Exit)
+     * to standard output.
      */
     private static void displayMenu() {
         clearScreen();
@@ -152,320 +150,6 @@ public class SmartCityApp {
         System.out.println("2. 🔑 Login");
         System.out.println("3. 🚪 Exit");
         System.out.print("Enter your choice: ");
-    }
-
-    /**
-     * Displays a live snapshot of the city data — total attractions,
-     * registered users, a per-category breakdown, and the busiest area —
-     * inside a formatted box. Every figure is read from the database at the
-     * moment this method runs; nothing is cached or hard-coded.
-     * <p>
-     * This view is intentionally reachable from the main menu without
-     * logging in, so visitors can see the state of the city at a glance.
-     */
-    private static void showCityStats() {
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection != null) {
-                printStatsBox(connection);
-            }
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to load city statistics from database.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-
-        // The menu clears the screen as soon as it is redrawn, so wait for the
-        // user before handing control back — otherwise the box (or the error
-        // message above) would flash past unread.
-        System.out.print("\nPress Enter to return to the menu... ");
-        scanner.nextLine();
-    }
-
-    /**
-     * Queries every statistic and prints the complete stats box.
-     *
-     * @param connection an open database connection
-     * @throws SQLException if any of the statistics queries fail
-     */
-    private static void printStatsBox(Connection connection) throws SQLException {
-        int totalPlaces = countRows(connection, COUNT_PLACES_QUERY);
-        int totalUsers = countRows(connection, COUNT_USERS_QUERY);
-
-        System.out.println();
-        System.out.println("╔" + "═".repeat(STATS_BOX_WIDTH) + "╗");
-        System.out.println(centeredStatsRow("📊  SMART CITY LIVE STATS"));
-        System.out.println("╠" + "═".repeat(STATS_BOX_WIDTH) + "╣");
-        System.out.println(statsRow("🏙️", "Total Attractions", String.valueOf(totalPlaces)));
-        System.out.println(statsRow("👥", "Registered Users", String.valueOf(totalUsers)));
-        System.out.println("╟" + "─".repeat(STATS_BOX_WIDTH) + "╢");
-
-        printCategoryBreakdown(connection);
-
-        System.out.println("╟" + "─".repeat(STATS_BOX_WIDTH) + "╢");
-        System.out.println(statsRow("📍", "Most popular area", findMostPopularLocation(connection)));
-        System.out.println("╚" + "═".repeat(STATS_BOX_WIDTH) + "╝");
-    }
-
-    /**
-     * Prints one box row per place category, showing how many places fall
-     * into each. Categories are ordered by count (largest first) so the
-     * dominant category is easiest to spot.
-     *
-     * @param connection an open database connection
-     * @throws SQLException if the category aggregation query fails
-     */
-    private static void printCategoryBreakdown(Connection connection) throws SQLException {
-        boolean hasCategories = false;
-
-        try (PreparedStatement pstmt = connection.prepareStatement(COUNT_PLACES_BY_CATEGORY_QUERY);
-             ResultSet resultSet = pstmt.executeQuery()) {
-
-            while (resultSet.next()) {
-                hasCategories = true;
-                String category = resultSet.getString("category");
-                int count = resultSet.getInt("cnt");
-                System.out.println(statsRow(categoryIcon(category), prettifyCategory(category), String.valueOf(count)));
-            }
-        }
-
-        if (!hasCategories) {
-            System.out.println(centeredStatsRow("(no places recorded yet)"));
-        }
-    }
-
-    /**
-     * Finds the location that has the highest number of places attached to it.
-     *
-     * @param connection an open database connection
-     * @return the busiest location followed by its place count, or "N/A" when
-     *         there are no places in the database yet
-     * @throws SQLException if the location aggregation query fails
-     */
-    private static String findMostPopularLocation(Connection connection) throws SQLException {
-        try (PreparedStatement pstmt = connection.prepareStatement(MOST_POPULAR_LOCATION_QUERY);
-             ResultSet resultSet = pstmt.executeQuery()) {
-
-            if (resultSet.next()) {
-                return resultSet.getString("location") + " (" + resultSet.getInt("cnt") + ")";
-            }
-        }
-
-        return "N/A";
-    }
-
-    /**
-     * Runs a query that returns a single numeric count in its first column.
-     *
-     * @param connection an open database connection
-     * @param query      a {@code SELECT COUNT(*) ...} style query
-     * @return the count returned by the query, or 0 if it produced no rows
-     * @throws SQLException if the query fails
-     */
-    private static int countRows(Connection connection, String query) throws SQLException {
-        try (PreparedStatement pstmt = connection.prepareStatement(query);
-             ResultSet resultSet = pstmt.executeQuery()) {
-
-            return resultSet.next() ? resultSet.getInt(1) : 0;
-        }
-    }
-
-    /**
-     * Maps a place category to a representative emoji so the stats box stays
-     * readable at a glance. Unknown categories fall back to a generic pin.
-     *
-     * @param category the category name as stored in the database
-     * @return a single emoji representing the category
-     */
-    private static String categoryIcon(String category) {
-        if (category == null) {
-            return "📌";
-        }
-
-        switch (category.trim().toLowerCase()) {
-            case "hotel":
-            case "hotels":
-                return "🏨";
-            case "park":
-            case "parks":
-                return "🌳";
-            case "restaurant":
-            case "restaurants":
-                return "🍽️";
-            case "museum":
-            case "museums":
-                return "🏛️";
-            case "monument":
-            case "monuments":
-                return "🗿";
-            case "hospital":
-            case "hospitals":
-                return "🏥";
-            case "school":
-            case "schools":
-                return "🏫";
-            case "mall":
-            case "malls":
-            case "shopping":
-                return "🛍️";
-            case "temple":
-            case "temples":
-                return "🛕";
-            case "beach":
-            case "beaches":
-                return "🏖️";
-            default:
-                return "📌";
-        }
-    }
-
-    /**
-     * Trims a category name and capitalises its first letter for display.
-     *
-     * @param category the raw category name from the database
-     * @return a display-friendly category label
-     */
-    private static String prettifyCategory(String category) {
-        if (category == null || category.trim().isEmpty()) {
-            return "Uncategorised";
-        }
-
-        String trimmed = category.trim();
-        return Character.toUpperCase(trimmed.charAt(0)) + trimmed.substring(1);
-    }
-
-    /**
-     * Builds a single "icon label : value" row of the stats box, aligning the
-     * colon of every row to the same column.
-     *
-     * @param icon  the emoji shown at the start of the row
-     * @param label the metric name
-     * @param value the metric value, already converted to text
-     * @return the fully padded row, including its box borders
-     */
-    private static String statsRow(String icon, String label, String value) {
-        String left = "  " + icon + "  " + truncateToWidth(label, STATS_LABEL_COLUMN - 8);
-        int gap = STATS_LABEL_COLUMN - displayWidth(left);
-
-        if (gap < 1) {
-            gap = 1;
-        }
-
-        String right = ":  " + truncateToWidth(value, STATS_BOX_WIDTH - STATS_LABEL_COLUMN - 4);
-        return statsBoxRow(left + " ".repeat(gap) + right);
-    }
-
-    /**
-     * Wraps content in the vertical borders of the stats box, padding it on
-     * the right so the box keeps a straight edge.
-     *
-     * @param content the row content, without borders
-     * @return the bordered, right-padded row
-     */
-    private static String statsBoxRow(String content) {
-        int padding = Math.max(0, STATS_BOX_WIDTH - displayWidth(content));
-        return "║" + content + " ".repeat(padding) + "║";
-    }
-
-    /**
-     * Wraps content in the vertical borders of the stats box, centring it
-     * between them.
-     *
-     * @param content the row content, without borders
-     * @return the bordered, centred row
-     */
-    private static String centeredStatsRow(String content) {
-        int padding = Math.max(0, STATS_BOX_WIDTH - displayWidth(content));
-        int leftPadding = padding / 2;
-        return "║" + " ".repeat(leftPadding) + content + " ".repeat(padding - leftPadding) + "║";
-    }
-
-    /**
-     * Shortens text so that it occupies at most {@code maxWidth} terminal
-     * columns, appending an ellipsis when characters had to be dropped.
-     *
-     * @param text     the text to shorten (may be null)
-     * @param maxWidth the maximum number of columns the result may occupy
-     * @return the original text, or a truncated copy ending in an ellipsis
-     */
-    private static String truncateToWidth(String text, int maxWidth) {
-        if (text == null) {
-            return "";
-        }
-
-        if (displayWidth(text) <= maxWidth) {
-            return text;
-        }
-
-        StringBuilder shortened = new StringBuilder();
-        int width = 0;
-        int index = 0;
-
-        while (index < text.length()) {
-            int codePoint = text.codePointAt(index);
-
-            if (width + glyphWidth(codePoint) > maxWidth - 1) {
-                break;
-            }
-
-            shortened.appendCodePoint(codePoint);
-            width += glyphWidth(codePoint);
-            index += Character.charCount(codePoint);
-        }
-
-        return shortened.toString() + "…";
-    }
-
-    /**
-     * Calculates how many terminal columns a string occupies, counting emoji
-     * as double-width. {@code String.length()} cannot be used here because
-     * emoji are surrogate pairs that render as a single wide glyph, which
-     * would knock the stats box out of alignment.
-     *
-     * @param text the text to measure
-     * @return the width of the text in terminal columns
-     */
-    private static int displayWidth(String text) {
-        int width = 0;
-        int index = 0;
-
-        while (index < text.length()) {
-            int codePoint = text.codePointAt(index);
-            width += glyphWidth(codePoint);
-            index += Character.charCount(codePoint);
-        }
-
-        return width;
-    }
-
-    /**
-     * Returns the number of terminal columns a single code point occupies:
-     * 0 for the invisible joiners emoji are built from, 2 for emoji and other
-     * pictographs, and 1 for ordinary characters.
-     *
-     * @param codePoint the Unicode code point to measure
-     * @return 0, 1, or 2 columns
-     */
-    private static int glyphWidth(int codePoint) {
-        // Variation selectors and the zero-width joiner only modify the glyph
-        // next to them, so they take up no columns of their own.
-        if (codePoint == 0xFE0F || codePoint == 0xFE0E || codePoint == 0x200D) {
-            return 0;
-        }
-
-        boolean isWide = (codePoint >= 0x1F300 && codePoint <= 0x1FAFF)
-                || (codePoint >= 0x2600 && codePoint <= 0x27BF)
-                || (codePoint >= 0x2B00 && codePoint <= 0x2BFF);
-
-        return isWide ? 2 : 1;
-    }
-
-    //Method to validate the email
-    private static boolean isValidEmail(String email) {
-        if (email == null || email.isEmpty()) {
-            return false;
-        }
-
-        String regex = "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$";
-        return email.matches(regex);
     }
 
     /**
@@ -485,7 +169,7 @@ public class SmartCityApp {
                 sb.append(String.format("%02x", b));
             }
             return sb.toString();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("Failed to hash password", e);
         }
     }
@@ -504,9 +188,9 @@ public class SmartCityApp {
         }
 
         try (connection;
-             PreparedStatement selectPstmt = connection.prepareStatement(SELECT_ALL_CREDENTIALS_QUERY);
-             PreparedStatement updatePstmt = connection.prepareStatement(UPDATE_PASSWORD_QUERY);
-             ResultSet resultSet = selectPstmt.executeQuery()) {
+                PreparedStatement selectPstmt = connection.prepareStatement(SELECT_ALL_CREDENTIALS_QUERY);
+                PreparedStatement updatePstmt = connection.prepareStatement(UPDATE_PASSWORD_QUERY);
+                ResultSet resultSet = selectPstmt.executeQuery()) {
 
             int migratedCount = 0;
 
@@ -531,372 +215,21 @@ public class SmartCityApp {
     }
 
     /**
-     * Registers a new user by validating the provided credentials,
-     * ensuring the username is unique, and storing the user in the database.
-     */
-    private static void register() {
-        System.out.println("\n--- Registration ---");
-
-        // Get and validate username
-        System.out.print("Enter username (4-20 alphanumeric characters): ");
-        String username = scanner.nextLine();
-
-        // When the username the user chooses is invalid, this activates
-        while (!ValidationUtils.isValidUsername(username)) {
-            System.out.println("Invalid username. Please try again.");
-            // It allows the user to retry again, and if they're successful the loop stops
-            System.out.print("Enter username (4-20 alphanumeric characters): ");
-            username = scanner.nextLine();
-        }
-
-        // Get and validate password BEFORE hitting the database
-        System.out.print("Enter password (min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char): ");
-        String password = scanner.nextLine();
-
-        // When the password the user chooses is invalid, this activates
-        while (password.length() < 8 || !ValidationUtils.isValidPassword(password)) {
-            if (password.length() < 8) {
-                System.out.println("Password is too short. Minimum 8 characters required.");
-            } else {
-                System.out.println("Invalid password. Please try again.");
-            }
-            // It allows the user to retry again, and if they're succesful the loop stops
-            System.out.print("Enter password (min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char): ");
-            password = scanner.nextLine();
-        }
-        System.out.println("Enter your email:");
-        String email = scanner.nextLine();
-        while (!isValidEmail(email)) {
-            System.out.println("Invalid Email. Please try again.");
-            email = scanner.nextLine();
-        }
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            // Check if the username already exists
-            try (PreparedStatement checkPstmt = connection.prepareStatement(CHECK_USERNAME_EXISTS_QUERY)) {
-                checkPstmt.setString(1, username);
-                try (ResultSet resultSet = checkPstmt.executeQuery()) {
-                    if (resultSet.next()) {
-                        System.out.println("❌ Error: Username already exists. Please choose a different username.");
-                        return;
-                    }
-                }
-            }
-
-            // Insert new user
-            try (PreparedStatement insertPstmt = connection.prepareStatement(INSERT_USER_QUERY)) {
-                insertPstmt.setString(1, username);
-                insertPstmt.setString(2, hashPassword(password));
-                insertPstmt.setString(3, email);
-                insertPstmt.setString(4, "USER"); // Default role for new users
-
-
-
-                int rowsAffected = insertPstmt.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    EmailService.sendWelcomeEmail(email, username);
-                    System.out.println("✅ Success! User '" + username + "' registered successfully.");
-                } else {
-                    System.out.println("❌ Error: Failed to register user. Please try again.");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to register user.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the user for a username and password, validates the credentials
-     * against the database, and routes the user to the Admin or User menu
-     * based on their stored role.
-     */
-    private static void login() {
-        System.out.println("\n--- Login ---");
-
-        // Get username from user input
-        System.out.print("Enter username: ");
-        String username = scanner.nextLine();
-
-        // Get password from user input
-        System.out.print("Enter password: ");
-        String password = scanner.nextLine();
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            // Create prepared statement with parameter binding
-            try (PreparedStatement pstmt = connection.prepareStatement(LOGIN_QUERY)) {
-                pstmt.setString(1, username);
-                pstmt.setString(2, hashPassword(password));
-
-                try (ResultSet resultSet = pstmt.executeQuery()) {
-                    // Check if user credentials match
-                    if (resultSet.next()) {
-                        // Get user role from database
-                        String role = resultSet.getString("role");
-
-                        System.out.println("✅ Success! Welcome back, " + username + "!");
-
-                        // Show appropriate menu based on user role
-                        if (role.equals("ADMIN")) {
-                            showAdminMenu(username);
-                        } else {
-                            // Regulars get a daily attraction spotlight; admins do not
-                            showPlaceOfTheDay(connection);
-                            showUserMenu(username);
-                        }
-                    } else {
-                        System.out.println("❌ Error: Username or password incorrect. Please try again.");
-                    }
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to login user.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prints the "Place of the Day" card: a single attraction spotlighted for
-     * the whole calendar day, shown to regular users right after they log in.
-     * <p>
-     * The pick is deterministic rather than random: the current date (as an
-     * epoch day number) seeds the generator, so every login on the same day
-     * lands on the same place, and the spotlight rolls over at midnight.
-     * If the city has no attractions recorded yet, a friendly nudge is printed
-     * instead of the card.
-     *
-     * @param connection an open database connection, reused from the login check
-     */
-    private static void showPlaceOfTheDay(Connection connection) {
-        try {
-            int totalPlaces = countRows(connection, COUNT_PLACES_QUERY);
-
-            if (totalPlaces == 0) {
-                printEmptyPlaceOfTheDayCard();
-            } else {
-                Place place = findPlaceOfTheDay(connection, totalPlaces);
-
-                if (place == null) {
-                    // The row count and the row fetch are separate queries, so a
-                    // place deleted between them would leave us empty-handed.
-                    printEmptyPlaceOfTheDayCard();
-                } else {
-                    printPlaceOfTheDayCard(place);
-                }
-            }
-        } catch (SQLException e) {
-            // A missing spotlight should never block an otherwise successful login.
-            System.out.println("❌ Could not load the Place of the Day right now.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-
-        // The user menu clears the screen the moment it is drawn, so hold the
-        // card on screen until the user has actually had a chance to read it.
-        System.out.print("\nPress Enter to continue to your menu... ");
-        scanner.nextLine();
-    }
-
-    /**
-     * Picks today's featured place. The date seeds the generator so the choice
-     * is stable for the whole day, and that choice becomes an offset into the
-     * id-ordered list of places.
-     *
-     * @param connection  an open database connection
-     * @param totalPlaces how many places exist, used to bound the offset
-     * @return the place featured today, or {@code null} if the row could not be read
-     * @throws SQLException if the lookup query fails
-     */
-    private static Place findPlaceOfTheDay(Connection connection, int totalPlaces) throws SQLException {
-        long seed = LocalDate.now().toEpochDay();
-
-        // SplittableRandom rather than java.util.Random: seeding java.util.Random
-        // with consecutive days leaves the high bits of its first output unchanged,
-        // and nextInt() reads exactly those bits when the bound is a power of two.
-        // With 8 places that pinned the spotlight to a single place for 384 days in
-        // a row. SplittableRandom mixes the seed, so the pick really does roll over.
-        SplittableRandom rng = new SplittableRandom(seed);
-        int offset = rng.nextInt(totalPlaces);
-
-        try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACE_AT_OFFSET_QUERY)) {
-            pstmt.setInt(1, offset);
-
-            try (ResultSet resultSet = pstmt.executeQuery()) {
-                if (!resultSet.next()) {
-                    return null;
-                }
-
-                return new Place(
-                        resultSet.getInt("id"),
-                        resultSet.getString("name"),
-                        resultSet.getString("category"),
-                        resultSet.getString("location"),
-                        resultSet.getString("description"),
-                        resultSet.getDouble("latitude"),
-                        resultSet.getDouble("longitude"));
-            }
-        }
-    }
-
-    /**
-     * Renders the featured place inside a bordered card.
-     *
-     * @param place the place to spotlight
-     */
-    private static void printPlaceOfTheDayCard(Place place) {
-        System.out.println();
-        System.out.println("╔" + "═".repeat(PLACE_CARD_WIDTH) + "╗");
-        System.out.println(centeredCardRow("✨  PLACE OF THE DAY  ✨"));
-        System.out.println("╠" + "═".repeat(PLACE_CARD_WIDTH) + "╣");
-        System.out.println(cardRow("  📍  " + truncateToWidth(place.getName(), PLACE_CARD_WIDTH - 8)));
-        System.out.println(cardField("🏷️", "Category", place.getCategory()));
-        System.out.println(cardField("📌", "Location", place.getLocation()));
-
-        printCardDescription(place.getDescription());
-
-        System.out.println(cardRow(""));
-        System.out.println(cardRow("  💡 Type '1' in the menu to explore more!"));
-        System.out.println("╚" + "═".repeat(PLACE_CARD_WIDTH) + "╝");
-    }
-
-    /**
-     * Prints the description as a quoted, word-wrapped block inside the card.
-     * Places with no description simply get no block, keeping the card tidy.
-     *
-     * @param description the place description, which may be null or blank
-     */
-    private static void printCardDescription(String description) {
-        if (description == null || description.trim().isEmpty()) {
-            return;
-        }
-
-        System.out.println(cardRow(""));
-
-        for (String line : wrapToWidth("\"" + description.trim() + "\"", PLACE_CARD_WIDTH - 6)) {
-            System.out.println(cardRow("   " + line));
-        }
-    }
-
-    /**
-     * Builds an "icon label : value" row of the card, keeping the colons of
-     * every field aligned to the same column.
-     *
-     * @param icon  the emoji shown at the start of the row
-     * @param label the field name
-     * @param value the field value, which may be null or blank
-     * @return the fully padded row, including its box borders
-     */
-    private static String cardField(String icon, String label, String value) {
-        String left = "  " + icon + "  " + label;
-        int gap = Math.max(1, PLACE_CARD_COLON_COLUMN - displayWidth(left));
-        String shown = (value == null || value.trim().isEmpty()) ? "—" : value.trim();
-        String right = ": " + truncateToWidth(shown, PLACE_CARD_WIDTH - PLACE_CARD_COLON_COLUMN - 4);
-
-        return cardRow(left + " ".repeat(gap) + right);
-    }
-
-    /**
-     * Wraps content in the vertical borders of the card, padding it on the
-     * right so the card keeps a straight edge.
-     *
-     * @param content the row content, without borders
-     * @return the bordered, right-padded row
-     */
-    private static String cardRow(String content) {
-        int padding = Math.max(0, PLACE_CARD_WIDTH - displayWidth(content));
-        return "║" + content + " ".repeat(padding) + "║";
-    }
-
-    /**
-     * Wraps content in the vertical borders of the card, centring it between them.
-     *
-     * @param content the row content, without borders
-     * @return the bordered, centred row
-     */
-    private static String centeredCardRow(String content) {
-        int padding = Math.max(0, PLACE_CARD_WIDTH - displayWidth(content));
-        int leftPadding = padding / 2;
-        return "║" + " ".repeat(leftPadding) + content + " ".repeat(padding - leftPadding) + "║";
-    }
-
-    /**
-     * Splits text into lines that each occupy at most {@code maxWidth} terminal
-     * columns, breaking on spaces wherever possible. A single word longer than
-     * the limit is cut short rather than allowed to overflow the card.
-     *
-     * @param text     the text to wrap
-     * @param maxWidth the maximum number of columns any one line may occupy
-     * @return the wrapped lines, in order
-     */
-    private static List<String> wrapToWidth(String text, int maxWidth) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-
-        for (String word : text.trim().split("\\s+")) {
-            if (current.length() == 0) {
-                current.append(word);
-            } else if (displayWidth(current.toString()) + 1 + displayWidth(word) <= maxWidth) {
-                current.append(' ').append(word);
-            } else {
-                lines.add(current.toString());
-                current.setLength(0);
-                current.append(word);
-            }
-
-            // A word too long to fit on a line of its own would still overflow.
-            if (displayWidth(current.toString()) > maxWidth) {
-                lines.add(truncateToWidth(current.toString(), maxWidth));
-                current.setLength(0);
-            }
-        }
-
-        if (current.length() > 0) {
-            lines.add(current.toString());
-        }
-
-        return lines;
-    }
-
-    /**
-     * Prints the fallback card shown when the city has no attractions recorded
-     * yet, so an empty database greets the user instead of showing nothing.
-     */
-    private static void printEmptyPlaceOfTheDayCard() {
-        System.out.println();
-        System.out.println("╔" + "═".repeat(PLACE_CARD_WIDTH) + "╗");
-        System.out.println(centeredCardRow("✨  PLACE OF THE DAY  ✨"));
-        System.out.println("╠" + "═".repeat(PLACE_CARD_WIDTH) + "╣");
-        System.out.println(cardRow(""));
-        System.out.println(centeredCardRow("🌱  No attractions to spotlight yet!"));
-        System.out.println(cardRow(""));
-        System.out.println(centeredCardRow("Check back soon — the city is"));
-        System.out.println(centeredCardRow("still being mapped out."));
-        System.out.println(cardRow(""));
-        System.out.println("╚" + "═".repeat(PLACE_CARD_WIDTH) + "╝");
-    }
-
-    /**
      * Displays the admin menu loop, allowing the logged-in admin to view
      * users, manage city resources, view system logs, or log out.
      *
      * @param username the username of the currently logged-in admin, used
-     *                  for display purposes
+     *                 for display purposes
      */
-    private static void showAdminMenu(String username) {
+    public static void showAdminMenu(String username) {
+        LogoutCommand logoutCommand = new LogoutCommand();
+        adminMenuInvoker.registerCommand(4, logoutCommand);
+
         boolean inAdminMenu = true;
 
         while (inAdminMenu) {
             clearScreen();
+
             System.out.println("\n===== Admin Menu (User: " + username + ") =====");
             System.out.println("1. 👥 View all users");
             System.out.println("2. 🏗️ Manage city resources");
@@ -904,26 +237,15 @@ public class SmartCityApp {
             System.out.println("4. 🚪 Logout");
             System.out.print("Enter your choice: ");
 
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // Clear newline from input buffer
+            try {
+                int choice = Integer.parseInt(scanner.nextLine());
+                adminMenuInvoker.executeCommand(choice);
 
-            switch (choice) {
-                case 1:
-                    System.out.println("Viewing all registered users...");
-                    break;
-                case 2:
-                    // Manage city resources
-                    manageCityResources();
-                    break;
-                case 3:
-                    System.out.println("Displaying system logs...");
-                    break;
-                case 4:
-                    System.out.println("Logging out from admin account. Goodbye!");
+                if (logoutCommand.isLogoutRequested()) {
                     inAdminMenu = false;
-                    break;
-                default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 4.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("❌ Invalid choice. Please enter a number between 1 and 4.");
             }
         }
     }
@@ -934,15 +256,20 @@ public class SmartCityApp {
      * navigation, or log out.
      *
      * @param username the username of the currently logged-in user, used
-     *                  for display purposes
+     *                 for display purposes
      */
-    private static void showUserMenu(String username) {
+    public static void showUserMenu(String username) {
+        com.smartcity.commands.UserMenuComands.LogoutCommand logoutCommand = new com.smartcity.commands.UserMenuComands.LogoutCommand();
+
+        userMenuInvoker.registerCommand(8, logoutCommand);
+
         boolean inUserMenu = true;
 
         while (inUserMenu) {
             clearScreen();
+
             System.out.println("\n===== User Menu (User: " + username + ") =====");
-            System.out.println("1. 🏙 Explore city attractions (A-Z)");
+            System.out.println("1. 🏙 Explore city attractions (A-Z / category)");
             System.out.println("2. 🏙 Explore city attractions (By ID)");
             System.out.println("3. 🔍 Search places");
             System.out.println("4. 📖 View place details (by ID)");
@@ -950,128 +277,20 @@ public class SmartCityApp {
             System.out.println("6. 📍 View nearby services");
             System.out.println("7. 🧭 Check navigation");
             System.out.println("8. 🚪 Logout");
-
             System.out.print("Enter your choice: ");
 
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // Clear newline from input buffer
+            try {
+                int choice = Integer.parseInt(scanner.nextLine());
+                userMenuInvoker.executeCommand(choice);
 
-            switch (choice) {
-                case 1:
-                    viewAllPlaces();
-                    break;
-                case 2:
-                    viewAllPlacesSortedById();
-                    break;
-                case 3:
-                    searchPlacesMenu();
-                    break;
-                case 4:
-                    viewPlaceDetails();
-                    break;
-                case 5:
-                    viewRecentlyViewedPlaces();
-                    break;
-                case 6:
-                    System.out.println("Finding nearby services...");
-                    break;
-                case 7:
-                    System.out.println("Opening navigation...");
-                    break;
-                case 8:
-                    System.out.println("Logging out. Goodbye!");
+                if (logoutCommand.isLogoutRequested()) {
                     recentlyViewedManager.clear();
                     inUserMenu = false;
-                    break;
-                default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 6.");
-            }
-        }
-    }
-
-    /**
-     * Prompts the user for a place ID, fetches its details from the database,
-     * prints them, and records the view in the RecentlyViewedManager.
-     */
-    private static void viewPlaceDetails() {
-        System.out.print("\nEnter place ID to view details: ");
-        int placeId;
-        try {
-            placeId = scanner.nextInt();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid ID. Please enter a number.");
-            scanner.nextLine();
-            return;
-        }
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACE_BY_ID_QUERY)) {
-                pstmt.setInt(1, placeId);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
-                        System.out.println("\n📖 ===== PLACE DETAILS =====");
-                        System.out.println("📍 Place ID: " + rs.getInt("id"));
-                        System.out.println("   Name: " + rs.getString("name"));
-                        System.out.println("   Category: " + rs.getString("category"));
-                        System.out.println("   Location: " + rs.getString("location"));
-                        System.out.println("   Description: " + rs.getString("description"));
-                        System.out.println("   Coordinates: " + rs.getDouble("latitude") + ", " + rs.getDouble("longitude"));
-                        System.out.println("-".repeat(50));
-                        
-                        // Record view
-                        recentlyViewedManager.viewPlace(placeId);
-                    } else {
-                        System.out.println("❌ Error: Place with ID " + placeId + " not found.");
-                    }
                 }
+            } catch (NumberFormatException e) {
+                System.out.println("❌ Invalid choice. Please enter a number between 1 and 8.");
             }
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to fetch place details.");
-            System.out.println("   Error message: " + e.getMessage());
         }
-    }
-
-    /**
-     * Fetches the recently viewed places from the manager and displays them.
-     */
-    private static void viewRecentlyViewedPlaces() {
-        List<Integer> recentIds = recentlyViewedManager.getRecent();
-        if (recentIds.isEmpty()) {
-            System.out.println("\n🕒 You haven't viewed any places yet.");
-            return;
-        }
-
-        System.out.println("\n🕒 ===== RECENTLY VIEWED PLACES =====");
-        System.out.println("-".repeat(50));
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACE_BY_ID_QUERY)) {
-                for (int id : recentIds) {
-                    pstmt.setInt(1, id);
-                    try (ResultSet rs = pstmt.executeQuery()) {
-                        if (rs.next()) {
-                            System.out.println("📍 Place ID: " + rs.getInt("id"));
-                            System.out.println("   Name: " + rs.getString("name"));
-                            System.out.println("   Category: " + rs.getString("category"));
-                            System.out.println("");
-                        }
-                    }
-                }
-            }
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to fetch recently viewed places.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-        System.out.println("-".repeat(50));
     }
 
     /**
@@ -1081,7 +300,7 @@ public class SmartCityApp {
      *
      * @param resultSet the result set containing place rows to print
      */
-    private static void placeResultPrintout(ResultSet resultSet) {
+    public static void placeResultPrintout(ResultSet resultSet) {
         boolean hasResults = false;
         try {
             // Loop through ResultSet and display each place
@@ -1115,645 +334,387 @@ public class SmartCityApp {
         }
     }
 
-    /**
-     * Asks the user how they would like to view the places (all A-Z or
-     * grouped by category) and shows them that way.
-     */
-    private static void viewAllPlaces() {
-        while (true) {
-            System.out.println("\nHow would you like to view?");
-            System.out.println("1. 🔤 View all (A-Z)");
-            System.out.println("2. 🏷️ View by category");
-            System.out.print("Enter your choice: ");
+    public static void viewAllPlaces() {
+        new ExploreCityAttractionsCommand(scanner).execute();
+    }
 
-            switch (scanner.nextLine().trim()) {
-                case "1":
-                    viewAllPlacesPaginated();
-                    return;
-                case "2":
-                    viewPlacesByCategory();
-                    return;
-                default:
-                    System.out.println("❌ Invalid choice. Please enter 1 or 2.");
-            }
-        }
+    public static void viewAllPlacesSortedById() {
+        new ViewPlacesByIdCommand().execute();
+    }
+
+    public static void searchPlacesMenu() {
+        new SearchPlacesCommand(scanner).execute();
+    }
+
+    public static void searchByCategory() {
+        new SearchByCategoryCommand(scanner).execute();
+    }
+
+    public static void searchByLocation() {
+        new SearchByLocationCommand(scanner).execute();
+    }
+
+    public static void manageCityResources() {
+        new ManageCityResourcesCommand(scanner).execute();
+    }
+
+    public static void addNewPlace() {
+        new AddPlaceCommand(scanner).execute();
+    }
+
+    public static void updatePlace() {
+        new UpdatePlaceCommand(scanner).execute();
+    }
+
+    public static void deletePlace() {
+        new DeletePlaceCommand(scanner).execute();
+    }
+
+    public static RecentlyViewedManager getRecentlyViewedManager() {
+        return recentlyViewedManager;
     }
 
     /**
-     * Shows all places sorted by category and then by name, printing the
-     * category as a header each time it changes.
+     * Shows the place featured for the current calendar day after a user login.
      */
-    private static void viewPlacesByCategory() {
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
+    public static void showPlaceOfTheDay(Connection connection) {
+        String countQuery = "SELECT COUNT(*) FROM places";
+        String placeQuery =
+                "SELECT * FROM places ORDER BY id LIMIT 1 OFFSET ?";
+
+        try (PreparedStatement countStatement =
+                     connection.prepareStatement(countQuery);
+                ResultSet countResult = countStatement.executeQuery()) {
+            if (!countResult.next() || countResult.getInt(1) == 0) {
+                printEmptyPlaceOfTheDayCard();
+                waitForPlaceOfTheDay();
                 return;
             }
 
-            try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACES_BY_CATEGORY_QUERY);
-                 ResultSet resultSet = pstmt.executeQuery()) {
+            int totalPlaces = countResult.getInt(1);
+            SplittableRandom random =
+                    new SplittableRandom(LocalDate.now().toEpochDay());
+            int offset = random.nextInt(totalPlaces);
 
-                String currentCategory = null;
-
-                while (resultSet.next()) {
-                    String category = resultSet.getString("category");
-
-                    // MySQL sorts categories case-insensitively, so "park" and "Park" form one group
-                    if (currentCategory == null || !currentCategory.equalsIgnoreCase(category)) {
-                        currentCategory = category;
-                        System.out.println("\n" + categoryIcon(category) + " " + category.toUpperCase());
-                        System.out.println("-----------");
+            try (PreparedStatement placeStatement =
+                         connection.prepareStatement(placeQuery)) {
+                placeStatement.setInt(1, offset);
+                try (ResultSet placeResult = placeStatement.executeQuery()) {
+                    if (placeResult.next()) {
+                        Place place = new Place(
+                                placeResult.getInt("id"),
+                                placeResult.getString("name"),
+                                placeResult.getString("category"),
+                                placeResult.getString("location"),
+                                placeResult.getString("description"),
+                                placeResult.getDouble("latitude"),
+                                placeResult.getDouble("longitude"));
+                        printPlaceOfTheDayCard(place);
+                    } else {
+                        printEmptyPlaceOfTheDayCard();
                     }
-
-                    System.out.println("📍 " + resultSet.getString("name"));
-                    System.out.println("   Location: " + resultSet.getString("location"));
-                    System.out.println("   Description: " + resultSet.getString("description"));
-                }
-
-                if (currentCategory == null) {
-                    System.out.println("❌ No places available at the moment.");
                 }
             }
-
         } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to fetch places from database.");
+            System.out.println("❌ Could not load the Place of the Day.");
             System.out.println("   Error message: " + e.getMessage());
         }
+        waitForPlaceOfTheDay();
+    }
 
-        // The user menu clears the screen when it is redrawn, so wait for the user first
-        System.out.print("\nPress Enter to return to the menu... ");
+    private static void printPlaceOfTheDayCard(Place place) {
+        System.out.println("\n╔══════════════════════════════════════════════╗");
+        System.out.println("║                 PLACE OF THE DAY             ║");
+        System.out.println("╠══════════════════════════════════════════════╣");
+        System.out.println("║  " + fitCardText(place.getName(), 44) + "  ║");
+        System.out.println("║  Category: " + fitCardText(place.getCategory(), 33) + "  ║");
+        System.out.println("║  Location: " + fitCardText(place.getLocation(), 33) + "  ║");
+        if (place.getDescription() != null
+                && !place.getDescription().trim().isEmpty()) {
+            System.out.println("║  " + fitCardText(place.getDescription(), 44) + "  ║");
+        }
+        System.out.println("╚══════════════════════════════════════════════╝");
+    }
+
+    private static void printEmptyPlaceOfTheDayCard() {
+        System.out.println("\n╔══════════════════════════════════════════════╗");
+        System.out.println("║                 PLACE OF THE DAY             ║");
+        System.out.println("╠══════════════════════════════════════════════╣");
+        System.out.println("║       No attractions to spotlight yet!       ║");
+        System.out.println("╚══════════════════════════════════════════════╝");
+    }
+
+    private static String fitCardText(String value, int width) {
+        if (value == null) {
+            return " ".repeat(width);
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() <= width) {
+            return trimmed + " ".repeat(width - trimmed.length());
+        }
+        return trimmed.substring(0, Math.max(0, width - 3)) + "...";
+    }
+
+    private static void waitForPlaceOfTheDay() {
+        System.out.print("\nPress Enter to continue to your menu... ");
         scanner.nextLine();
     }
 
-    /**
-     * Shows all places ordered alphabetically by name, {@link #PAGE_SIZE} at a
-     * time, letting the user move between pages until they quit.
-     */
-    private static void viewAllPlacesPaginated() {
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            int totalPlaces = countRows(connection, COUNT_PLACES_QUERY);
-            if (totalPlaces == 0) {
-                System.out.println("❌ No places available at the moment.");
-                return;
-            }
-
-            int totalPages = (totalPlaces + PAGE_SIZE - 1) / PAGE_SIZE;
-            int page = 0;
-
-            while (true) {
-                System.out.println("\n🏙️  ===== ALL CITY ATTRACTIONS (Page " + (page + 1) + " of " + totalPages + ") =====");
-                System.out.println("-".repeat(50));
-
-                try (PreparedStatement pstmt = connection.prepareStatement(SELECT_PLACES_PAGE_QUERY)) {
-                    pstmt.setInt(1, PAGE_SIZE);
-                    pstmt.setInt(2, page * PAGE_SIZE);
-                    try (ResultSet resultSet = pstmt.executeQuery()) {
-                        placeResultPrintout(resultSet);
-                    }
-                }
-
-                boolean isLastPage = page == totalPages - 1;
-                if (isLastPage) {
-                    System.out.println("🏁 End of results.");
-                }
-
-                System.out.print("[N]ext / [B]ack / [Q]uit: ");
-                switch (scanner.nextLine().trim().toUpperCase()) {
-                    case "N":
-                        if (isLastPage) {
-                            System.out.println("❌ You are already on the last page.");
-                        } else {
-                            page++;
-                        }
-                        break;
-                    case "B":
-                        if (page == 0) {
-                            System.out.println("❌ You are already on the first page.");
-                        } else {
-                            page--;
-                        }
-                        break;
-                    case "Q":
-                        return;
-                    default:
-                        System.out.println("❌ Invalid choice. Please enter N, B or Q.");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to fetch places from database.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Queries the database for all places, ordered by their ID in ascending
-     * order, and prints them to standard output.
-     */
-    private static void viewAllPlacesSortedById() {
-        String query = "SELECT * FROM places ORDER BY id ASC";
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(query);
-                 ResultSet resultSet = pstmt.executeQuery()) {
-
-                System.out.println("\n🏙️  ===== ALL CITY ATTRACTIONS (BY ID) =====");
-                System.out.println("-".repeat(50));
-                placeResultPrintout(resultSet);
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to fetch places from database.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Displays the search submenu loop, allowing the user to search places
-     * by category, by location, by name, or go back to the previous menu.
-     */
-    private static void searchPlacesMenu() {
-        boolean inSearchMenu = true;
-
-        while (inSearchMenu) {
-            System.out.println("\n===== Search Places =====");
-            System.out.println("1. 🏷️ Search by category");
-            System.out.println("2. 📌 Search by location");
-            System.out.println("3. 🔤 Search by name");
-            System.out.println("4. ⬅️ Back");
-            System.out.print("Enter your choice: ");
-
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // Clear newline from input buffer
-
-            switch (choice) {
-                case 1:
-                    // Search places by category
-                    searchByCategory();
-                    break;
-                case 2:
-                    // Search places by location
-                    searchByLocation();
-                    break;
-                case 3:
-                    // Search places by name
-                    searchByName();
-                    break;
-                case 4:
-                    // Return to user menu
-                    inSearchMenu = false;
-                    break;
-                default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 4.");
-            }
-        }
-    }
-
-    /**
-     * Prompts the user for a category keyword and queries the database for
-     * all places whose category contains that keyword (case-insensitive),
-     * printing the matching results.
-     */
-    private static void searchByCategory() {
-        System.out.print("\nEnter category to search: ");
-        String searchCategory = scanner.nextLine();
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_CATEGORY_QUERY)) {
-                pstmt.setString(1, "%" + searchCategory + "%"); // Add wildcards for partial matching
-
-                try (ResultSet resultSet = pstmt.executeQuery()) {
-                    // Display search results
-                    System.out.println("\n🔍 Search Results for Category: " + searchCategory);
-                    System.out.println("-".repeat(50));
-                    placeResultPrintout(resultSet);
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to search places by category.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the user for a location keyword and queries the database for
-     * all places whose location contains that keyword (case-insensitive),
-     * printing the matching results.
-     */
-    private static void searchByLocation() {
-        System.out.print("\nEnter location to search: ");
-        String searchLocation = scanner.nextLine();
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_LOCATION_QUERY)) {
-                pstmt.setString(1, "%" + searchLocation + "%"); // Add wildcards for partial matching
-
-                try (ResultSet resultSet = pstmt.executeQuery()) {
-                    // Display search results
-                    System.out.println("\n🔍 Search Results for Location: " + searchLocation);
-                    System.out.println("-".repeat(50));
-                    placeResultPrintout(resultSet);
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to search places by location.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the user for a name keyword and queries the database for
-     * all places whose name contains that keyword (case-insensitive),
-     * printing the matching results.
-     */
-    private static void searchByName() {
-        System.out.print("\nEnter place name to search: ");
-        String searchName = scanner.nextLine();
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_NAME_QUERY)) {
-                pstmt.setString(1, "%" + searchName + "%"); // Add wildcards for partial matching
-
-                try (ResultSet resultSet = pstmt.executeQuery()) {
-                    // Display search results
-                    System.out.println("\n🔍 Search Results for Name: " + searchName);
-                    System.out.println("-".repeat(50));
-                    placeResultPrintout(resultSet);
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to search places by name.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Displays the admin's city-resource management submenu loop, allowing
-     * the admin to add, update, or delete a place, or go back to the
-     * previous menu.
-     */
-    private static void manageCityResources() {
-        boolean inResourceMenu = true;
-
-        while (inResourceMenu) {
-            System.out.println("\n===== Manage City Resources =====");
-            System.out.println("1. ➕ Add new place");
-            System.out.println("2. ✏️ Update place");
-            System.out.println("3. 🗑️ Delete place");
-            System.out.println("4. ⬅️ Back");
-            System.out.print("Enter your choice: ");
-
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // Clear newline from input buffer
-
-            switch (choice) {
-                case 1:
-                    // Add a new place to the system
-                    addNewPlace();
-                    break;
-                case 2:
-                    // Update an existing place
-                    updatePlace();
-                    break;
-                case 3:
-                    // Delete a place from the system
-                    deletePlace();
-                    break;
-                case 4:
-                    // Return to admin menu
-                    inResourceMenu = false;
-                    break;
-                default:
-                    System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 4.");
-            }
-        }
-    }
-
-    /**
-     * Prompts the admin for a new place's ID, name, category, location,
-     * description, latitude, and longitude, validates the input, and
-     * inserts the new place into the database.
-     */
-    private static void addNewPlace() {
-        System.out.println("\n--- Add New Place ---");
-
-        // Get place ID
-        System.out.print("Enter place ID: ");
-        int id;
-        try {
-            id = scanner.nextInt();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid ID. Please enter a number.");
-            scanner.nextLine(); // Clear newline from input buffer
-            return;
-        }
-
-        // Get place name
-        System.out.print("Enter place name: ");
-        String name = scanner.nextLine();
-
-        // If it's not valid, then the user can try again
-        while (!isValidPlaceName(name)) {
-            System.out.println("❌ Error: Place name cannot be empty.");
-            System.out.print("Enter place name: ");
-            name = scanner.nextLine();
-        }
-
-        // Get place category
-        System.out.print("Enter category (e.g., Hotel, Restaurant, Park): ");
-        String category = scanner.nextLine();
-
-        // If it's not valid, then the user can try again
-        while (category == null || category.trim().isEmpty()) {
-            System.out.println("❌ Error: Category cannot be empty.");
-            System.out.print("Enter category (e.g., Hotel, Restaurant, Park): ");
-            category = scanner.nextLine();
-        }
-
-        // Get place location
-        System.out.print("Enter location: ");
-        String location = scanner.nextLine();
-
-        // If it's not valid, then the user can try again
-        while (!isValidLocation(location)) {
-            System.out.println("❌ Error: Location cannot be empty.");
-            System.out.print("Enter location: ");
-            location = scanner.nextLine();
-        }
-
-        // Get place description
-        System.out.print("Enter description: ");
-        String description = scanner.nextLine();
-
-        // Get place latitude
-        System.out.print("Enter place latitude: ");
-        double latitude;
-        try {
-            latitude = scanner.nextDouble();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid latitude. Please enter a valid number.");
-            scanner.nextLine(); // Clear newline from input buffer
-            return;
-        }
-
-        // Get place longitude
-        System.out.print("Enter place longitude: ");
-        double longitude;
-        try {
-            longitude = scanner.nextDouble();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid longitude. Please enter a valid number.");
-            scanner.nextLine(); // Clear newline from input buffer
-            return;
-        }
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(INSERT_PLACE_QUERY)) {
-                pstmt.setInt(1, id);
-                pstmt.setString(2, name);
-                pstmt.setString(3, category);
-                pstmt.setString(4, location);
-                pstmt.setString(5, description);
-                pstmt.setDouble(6, latitude);
-                pstmt.setDouble(7, longitude);
-
-                int rowsAffected = pstmt.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    System.out.println("✅ Success! Place '" + name + "' has been added to the city.");
-                } else {
-                    System.out.println("❌ Error: Failed to add place. Please try again.");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to add new place to database.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the admin for a place ID, fetches the existing place details,
-     * allows the admin to optionally overwrite any field (pressing Enter
-     * keeps the current value), validates the new values, and updates the
-     * place in the database.
-     */
-    private static void updatePlace() {
-        System.out.println("\n--- Update Place ---");
-
-        System.out.print("Enter place ID to update: ");
-        int placeId;
-        try {
-            placeId = scanner.nextInt();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid ID. Please enter a number.");
-            scanner.nextLine();
-            return;
-        }
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            // Fetch existing place
-            String currentName, currentCategory, currentLocation, currentDescription;
-            double currentLatitude, currentLongitude;
-            try (PreparedStatement selectPstmt = connection.prepareStatement(SELECT_PLACE_BY_ID_QUERY)) {
-                selectPstmt.setInt(1, placeId);
-                try (ResultSet rs = selectPstmt.executeQuery()) {
-                    if (!rs.next()) {
-                        System.out.println("❌ Error: Place with ID " + placeId + " not found.");
-                        return;
-                    }
-
-                    currentName = rs.getString("name");
-                    currentCategory = rs.getString("category");
-                    currentLocation = rs.getString("location");
-                    currentDescription = rs.getString("description");
-                    currentLatitude = rs.getDouble("latitude");
-                    currentLongitude = rs.getDouble("longitude");
-                }
-            }
-
-            System.out.println("\nCurrent details:");
-            System.out.println("Name: " + currentName);
-            System.out.println("Category: " + currentCategory);
-            System.out.println("Location: " + currentLocation);
-            System.out.println("Description: " + currentDescription);
-            System.out.println("Coordinates: " + currentLatitude + ", " + currentLongitude);
-
-            double newLatitude = currentLatitude;
-            double newLongitude = currentLongitude;
-
-            // Take new inputs
-            System.out.print("\nEnter new name (or press Enter to keep current): ");
-            String newName = scanner.nextLine();
-
-            System.out.print("Enter new category (or press Enter to keep current): ");
-            String newCategory = scanner.nextLine();
-
-            System.out.print("Enter new location (or press Enter to keep current): ");
-            String newLocation = scanner.nextLine();
-
-            System.out.print("Enter new description (or press Enter to keep current): ");
-            String newDescription = scanner.nextLine();
-
-            System.out.print("Enter new latitude (or press Enter to keep current): ");
-            String newLatitudeString = scanner.nextLine();
-
-            System.out.print("Enter new longitude (or press Enter to keep current): ");
-            String newLongitudeString = scanner.nextLine();
-
-            // Use old values if input is empty
-            if (newName.isEmpty()) {
-                newName = currentName;
-            }
-            if (newCategory.isEmpty()) {
-                newCategory = currentCategory;
-            }
-            if (newLocation.isEmpty()) {
-                newLocation = currentLocation;
-            }
-            if (newDescription.isEmpty()) {
-                newDescription = currentDescription;
-            }
-            if (newLatitudeString.isEmpty()) {
-                newLatitude = currentLatitude;
-            }
-            if (newLongitudeString.isEmpty()) {
-                newLongitude = currentLongitude;
-            }
-
-            // 🔥 VALIDATION
-            if (newName == null || newName.trim().isEmpty()) {
-                System.out.println("❌ Error: Place name cannot be empty.");
-                return;
-            }
-
-            if (newLocation == null || newLocation.trim().isEmpty()) {
-                System.out.println("❌ Error: Location cannot be empty.");
-                return;
-            }
-
-            if (newCategory == null || newCategory.trim().isEmpty()) {
-                System.out.println("❌ Error: Category cannot be empty.");
-                return;
-            }
-
-            if (!newLatitudeString.trim().isEmpty()) {
-                try {
-                    newLatitude = Double.parseDouble(newLatitudeString);
-                } catch (NumberFormatException e) {
-                    System.out.println("❌ Error: Latitude is not a valid number.");
-                    return;
-                }
-            }
-
-            if (!newLongitudeString.trim().isEmpty()) {
-                try {
-                    newLongitude = Double.parseDouble(newLongitudeString);
-                } catch (NumberFormatException e) {
-                    System.out.println("❌ Error: Longitude is not a valid number.");
-                    return;
-                }
-            }
-
-            try (PreparedStatement updatePstmt = connection.prepareStatement(UPDATE_PLACE_QUERY)) {
-                updatePstmt.setString(1, newName);
-                updatePstmt.setString(2, newCategory);
-                updatePstmt.setString(3, newLocation);
-                updatePstmt.setString(4, newDescription);
-                updatePstmt.setDouble(5, newLatitude);
-                updatePstmt.setDouble(6, newLongitude);
-                updatePstmt.setInt(7, placeId);
-
-                int rows = updatePstmt.executeUpdate();
-
-                if (rows > 0) {
-                    System.out.println("✅ Success! Place updated successfully.");
-                } else {
-                    System.out.println("❌ Error: Update failed.");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to update place.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Prompts the admin for a place ID and deletes the corresponding place
-     * from the database, if it exists.
-     */
-    private static void deletePlace() {
-        System.out.println("\n--- Delete Place ---");
-
-        // Ask admin for place ID to delete
-        System.out.print("Enter place ID to delete: ");
-        int placeId;
-        try {
-            placeId = scanner.nextInt();
-            scanner.nextLine();
-        } catch (InputMismatchException e) {
-            System.out.println("❌ Invalid ID. Please enter a number.");
-            scanner.nextLine(); // Clear newline from input buffer
-            return;
-        }
-
-        try (Connection connection = getConnectionOrPrintError()) {
-            if (connection == null) {
-                return;
-            }
-
-            try (PreparedStatement pstmt = connection.prepareStatement(DELETE_PLACE_QUERY)) {
-                pstmt.setInt(1, placeId);
-
-                int rowsAffected = pstmt.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    System.out.println("✅ Success! Place with ID " + placeId + " has been deleted.");
-                } else {
-                    System.out.println("❌ Error: Place with ID " + placeId + " not found.");
-                }
-            }
-
-        } catch (SQLException e) {
-            System.out.println("❌ Error: Failed to delete place from database.");
-            System.out.println("   Error message: " + e.getMessage());
-        }
-    }
+    // /**
+    //  * Prompts the user for a category keyword and queries the database for
+    //  * all places whose category contains that keyword (case-insensitive),
+    //  * printing the matching results.
+    //  */
+    // private static void searchByCategory() {
+    //     System.out.print("\nEnter category to search: ");
+    //     String searchCategory = scanner.nextLine();
+
+    //     try (Connection connection = getConnectionOrPrintError()) {
+    //         if (connection == null) {
+    //             return;
+    //         }
+
+    //         try (PreparedStatement pstmt = connection.prepareStatement(SEARCH_BY_CATEGORY_QUERY)) {
+    //             pstmt.setString(1, "%" + searchCategory + "%"); // Add wildcards for partial matching
+
+    //             try (ResultSet resultSet = pstmt.executeQuery()) {
+    //                 // Display search results
+    //                 System.out.println("\n🔍 Search Results for Category: " + searchCategory);
+    //                 System.out.println("-".repeat(50));
+    //                 placeResultPrintout(resultSet);
+    //             }
+    //         }
+
+
+    //     while (inResourceMenu) {
+    //         System.out.println("\n===== Manage City Resources =====");
+    //         System.out.println("1. ➕ Add new place");
+    //         System.out.println("2. ✏️ Update place");
+    //         System.out.println("3. 🗑️ Delete place");
+    //         System.out.println("4. ⬅️ Back");
+    //         System.out.print("Enter your choice: ");
+
+    //         int choice = scanner.nextInt();
+    //         scanner.nextLine(); // Clear newline from input buffer
+
+    //         switch (choice) {
+    //             case 1:
+    //                 // Add a new place to the system
+    //                 addNewPlace();
+    //                 break;
+    //             case 2:
+    //                 // Update an existing place
+    //                 updatePlace();
+    //                 break;
+    //             case 3:
+    //                 // Delete a place from the system
+    //                 deletePlace();
+    //                 break;
+    //             case 4:
+    //                 // Return to admin menu
+    //                 inResourceMenu = false;
+    //                 break;
+    //             default:
+    //                 System.out.println("❌ Invalid choice '" + choice + "'. Please enter a number between 1 and 4.");
+    //         }
+    //     }
+    // }
+
+
+
+    // /**
+    //  * Prompts the admin for a place ID, fetches the existing place details,
+    //  * allows the admin to optionally overwrite any field (pressing Enter
+    //  * keeps the current value), validates the new values, and updates the
+    //  * place in the database.
+    //  */
+    // private static void updatePlace() {
+    //     System.out.println("\n--- Update Place ---");
+
+    //     System.out.print("Enter place ID to update: ");
+    //     int placeId;
+    //     try {
+    //         placeId = scanner.nextInt();
+    //         scanner.nextLine();
+    //     } catch (InputMismatchException e) {
+    //         System.out.println("❌ Invalid ID. Please enter a number.");
+    //         scanner.nextLine();
+    //         return;
+    //     }
+
+    //     try (Connection connection = getConnectionOrPrintError()) {
+    //         if (connection == null) {
+    //             return;
+    //         }
+
+    //         // Fetch existing place
+    //         String currentName, currentCategory, currentLocation, currentDescription;
+    //         double currentLatitude, currentLongitude;
+    //         try (PreparedStatement selectPstmt = connection.prepareStatement(SELECT_PLACE_BY_ID_QUERY)) {
+    //             selectPstmt.setInt(1, placeId);
+    //             try (ResultSet rs = selectPstmt.executeQuery()) {
+    //                 if (!rs.next()) {
+    //                     System.out.println("❌ Error: Place with ID " + placeId + " not found.");
+    //                     return;
+    //                 }
+
+    //                 currentName = rs.getString("name");
+    //                 currentCategory = rs.getString("category");
+    //                 currentLocation = rs.getString("location");
+    //                 currentDescription = rs.getString("description");
+    //                 currentLatitude = rs.getDouble("latitude");
+    //                 currentLongitude = rs.getDouble("longitude");
+    //             }
+    //         }
+
+    //         System.out.println("\nCurrent details:");
+    //         System.out.println("Name: " + currentName);
+    //         System.out.println("Category: " + currentCategory);
+    //         System.out.println("Location: " + currentLocation);
+    //         System.out.println("Description: " + currentDescription);
+    //         System.out.println("Coordinates: " + currentLatitude + ", " + currentLongitude);
+
+    //         double newLatitude = currentLatitude;
+    //         double newLongitude = currentLongitude;
+
+    //         // Take new inputs
+    //         System.out.print("\nEnter new name (or press Enter to keep current): ");
+    //         String newName = scanner.nextLine();
+
+    //         System.out.print("Enter new category (or press Enter to keep current): ");
+    //         String newCategory = scanner.nextLine();
+
+    //         System.out.print("Enter new location (or press Enter to keep current): ");
+    //         String newLocation = scanner.nextLine();
+
+    //         System.out.print("Enter new description (or press Enter to keep current): ");
+    //         String newDescription = scanner.nextLine();
+
+    //         System.out.print("Enter new latitude (or press Enter to keep current): ");
+    //         String newLatitudeString = scanner.nextLine();
+
+    //         System.out.print("Enter new longitude (or press Enter to keep current): ");
+    //         String newLongitudeString = scanner.nextLine();
+
+    //         // Use old values if input is empty
+    //         if (newName.isEmpty()) {
+    //             newName = currentName;
+    //         }
+    //         if (newCategory.isEmpty()) {
+    //             newCategory = currentCategory;
+    //         }
+    //         if (newLocation.isEmpty()) {
+    //             newLocation = currentLocation;
+    //         }
+    //         if (newDescription.isEmpty()) {
+    //             newDescription = currentDescription;
+    //         }
+    //         if (newLatitudeString.isEmpty()) {
+    //             newLatitude = currentLatitude;
+    //         }
+    //         if (newLongitudeString.isEmpty()) {
+    //             newLongitude = currentLongitude;
+    //         }
+
+    //         // 🔥 VALIDATION
+    //         if (newName == null || newName.trim().isEmpty()) {
+    //             System.out.println("❌ Error: Place name cannot be empty.");
+    //             return;
+    //         }
+
+    //         if (newLocation == null || newLocation.trim().isEmpty()) {
+    //             System.out.println("❌ Error: Location cannot be empty.");
+    //             return;
+    //         }
+
+    //         if (newCategory == null || newCategory.trim().isEmpty()) {
+    //             System.out.println("❌ Error: Category cannot be empty.");
+    //             return;
+    //         }
+
+    //         if (!newLatitudeString.trim().isEmpty()) {
+    //             try {
+    //                 newLatitude = Double.parseDouble(newLatitudeString);
+    //             } catch (NumberFormatException e) {
+    //                 System.out.println("❌ Error: Latitude is not a valid number.");
+    //                 return;
+    //             }
+    //         }
+
+    //         if (!newLongitudeString.trim().isEmpty()) {
+    //             try {
+    //                 newLongitude = Double.parseDouble(newLongitudeString);
+    //             } catch (NumberFormatException e) {
+    //                 System.out.println("❌ Error: Longitude is not a valid number.");
+    //                 return;
+    //             }
+    //         }
+
+    //         try (PreparedStatement updatePstmt = connection.prepareStatement(UPDATE_PLACE_QUERY)) {
+    //             updatePstmt.setString(1, newName);
+    //             updatePstmt.setString(2, newCategory);
+    //             updatePstmt.setString(3, newLocation);
+    //             updatePstmt.setString(4, newDescription);
+    //             updatePstmt.setDouble(5, newLatitude);
+    //             updatePstmt.setDouble(6, newLongitude);
+    //             updatePstmt.setInt(7, placeId);
+
+    //             int rows = updatePstmt.executeUpdate();
+
+    //             if (rows > 0) {
+    //                 System.out.println("✅ Success! Place updated successfully.");
+    //             } else {
+    //                 System.out.println("❌ Error: Update failed.");
+    //             }
+    //         }
+
+    //     } catch (SQLException e) {
+    //         System.out.println("❌ Error: Failed to update place.");
+    //         System.out.println("   Error message: " + e.getMessage());
+    //     }
+    // }
+
+    // /**
+    //  * Prompts the admin for a place ID and deletes the corresponding place
+    //  * from the database, if it exists.
+    //  */
+    // private static void deletePlace() {
+    //     System.out.println("\n--- Delete Place ---");
+
+    //     // Ask admin for place ID to delete
+    //     System.out.print("Enter place ID to delete: ");
+    //     int placeId;
+    //     try {
+    //         placeId = scanner.nextInt();
+    //         scanner.nextLine();
+    //     } catch (InputMismatchException e) {
+    //         System.out.println("❌ Invalid ID. Please enter a number.");
+    //         scanner.nextLine(); // Clear newline from input buffer
+    //         return;
+    //     }
+
+    //     try (Connection connection = SmartCityApp.getConnectionOrPrintError()) {
+    //         if (connection == null) {
+    //             return;
+    //         }
+
+    //         try (PreparedStatement pstmt = connection.prepareStatement(DELETE_PLACE_QUERY)) {
+    //             pstmt.setInt(1, placeId);
+
+    //             int rowsAffected = pstmt.executeUpdate();
+
+    //             if (rowsAffected > 0) {
+    //                 System.out.println("✅ Success! Place with ID " + placeId + " has been deleted.");
+    //             } else {
+    //                 System.out.println("❌ Error: Place with ID " + placeId + " not found.");
+    //             }
+    //         }
+
+    //     } catch (SQLException e) {
+    //         System.out.println("❌ Error: Failed to delete place from database.");
+    //         System.out.println("   Error message: " + e.getMessage());
+    //     }
+    // }
 
     /**
      * Validates that a place name is not null or blank.
@@ -1762,7 +723,7 @@ public class SmartCityApp {
      * @return true if the name is non-null and contains non-whitespace
      *         characters, false otherwise
      */
-    private static boolean isValidPlaceName(String name) {
+    public static boolean isValidPlaceName(String name) {
         return name != null && !name.trim().isEmpty();
     }
 
@@ -1773,7 +734,7 @@ public class SmartCityApp {
      * @return true if the location is non-null and contains non-whitespace
      *         characters, false otherwise
      */
-    private static boolean isValidLocation(String location) {
+    public static boolean isValidLocation(String location) {
         return location != null && !location.trim().isEmpty();
     }
 
@@ -1789,5 +750,9 @@ public class SmartCityApp {
     public static void clearScreen() {
         System.out.print("\033[H\033[2J");
         System.out.flush();
+    }
+
+    public static boolean isValidCategory(String category) {
+        return category != null && !category.trim().isEmpty();
     }
 }

@@ -4,7 +4,10 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 COPY templates ./templates
-RUN mvn --batch-mode package -DskipTests
+RUN mvn --batch-mode \
+    -Dmaven.wagon.http.retryHandler.count=5 \
+    -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
+    package -DskipTests
 
 # Stage 2: Run the application
 FROM eclipse-temurin:21-jre-alpine
