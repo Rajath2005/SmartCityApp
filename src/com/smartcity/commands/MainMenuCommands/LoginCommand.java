@@ -20,10 +20,6 @@ public class LoginCommand implements Command {
     private static final String LOGIN_QUERY =
             "SELECT role FROM users WHERE username = ? AND password = ?";
 
-    public LoginCommand() {
-        this(new Scanner(System.in));
-    }
-
     public LoginCommand(Scanner scanner) {
         this.scanner = scanner;
     }

@@ -23,10 +23,6 @@ public class ExploreCityAttractionsCommand implements Command {
 
     private Scanner scanner;
 
-    public ExploreCityAttractionsCommand() {
-        this(new Scanner(System.in));
-    }
-
     public ExploreCityAttractionsCommand(Scanner scanner) {
         this.scanner = scanner;
     }

@@ -15,10 +15,6 @@ public class SearchByCategoryCommand implements Command {
             "SELECT * FROM places WHERE LOWER(category) LIKE LOWER(?)";
     private final Scanner scanner;
 
-    public SearchByCategoryCommand() {
-        this(new Scanner(System.in));
-    }
-
     public SearchByCategoryCommand(Scanner scanner) {
         this.scanner = scanner;
     }

@@ -113,11 +113,12 @@ public class SmartCityApp
 
         userMenuInvoker.registerCommand(1,
                 new ExploreCityAttractionsCommand(scanner));
-        userMenuInvoker.registerCommand(2, new SearchPlacesCommand(scanner));
-        userMenuInvoker.registerCommand(3, new ViewPlaceDetailsCommand(scanner));
-        userMenuInvoker.registerCommand(4, new ViewRecentlyViewedPlacesCommand());
-        userMenuInvoker.registerCommand(5, new NearbyServicesCommand());
-        userMenuInvoker.registerCommand(6, new NavigationCommand());
+        userMenuInvoker.registerCommand(2, new ViewPlacesByIdCommand());
+        userMenuInvoker.registerCommand(3, new SearchPlacesCommand(scanner));
+        userMenuInvoker.registerCommand(4, new ViewPlaceDetailsCommand(scanner));
+        userMenuInvoker.registerCommand(5, new ViewRecentlyViewedPlacesCommand());
+        userMenuInvoker.registerCommand(6, new NearbyServicesCommand());
+        userMenuInvoker.registerCommand(7, new NavigationCommand());
     }
     /**
      * Gets a database connection and prints a helpful error message if the
@@ -260,7 +261,7 @@ public class SmartCityApp
     public static void showUserMenu(String username) {
         com.smartcity.commands.UserMenuComands.LogoutCommand logoutCommand = new com.smartcity.commands.UserMenuComands.LogoutCommand();
 
-        userMenuInvoker.registerCommand(7, logoutCommand);
+        userMenuInvoker.registerCommand(8, logoutCommand);
 
         boolean inUserMenu = true;
 
@@ -269,12 +270,13 @@ public class SmartCityApp
 
             System.out.println("\n===== User Menu (User: " + username + ") =====");
             System.out.println("1. 🏙 Explore city attractions (A-Z / category)");
-            System.out.println("2. 🔍 Search places");
-            System.out.println("3. 📖 View place details (by ID)");
-            System.out.println("4. 🕒 View recently viewed places");
-            System.out.println("5. 📍 View nearby services");
-            System.out.println("6. 🧭 Check navigation");
-            System.out.println("7. 🚪 Logout");
+            System.out.println("2. 🏙 Explore city attractions (By ID)");
+            System.out.println("3. 🔍 Search places");
+            System.out.println("4. 📖 View place details (by ID)");
+            System.out.println("5. 🕒 View recently viewed places");
+            System.out.println("6. 📍 View nearby services");
+            System.out.println("7. 🧭 Check navigation");
+            System.out.println("8. 🚪 Logout");
             System.out.print("Enter your choice: ");
 
             try {
@@ -286,7 +288,7 @@ public class SmartCityApp
                     inUserMenu = false;
                 }
             } catch (NumberFormatException e) {
-                System.out.println("❌ Invalid choice. Please enter a number between 1 and 5.");
+                System.out.println("❌ Invalid choice. Please enter a number between 1 and 8.");
             }
         }
     }

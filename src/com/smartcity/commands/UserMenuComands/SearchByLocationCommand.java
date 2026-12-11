@@ -16,10 +16,6 @@ public class SearchByLocationCommand implements Command {
 
     private final Scanner scanner;
 
-    public SearchByLocationCommand() {
-        this(new Scanner(System.in));
-    }
-
     /**
      * Constructor to initialize the SearchByLocationCommand with a Scanner.
      *
