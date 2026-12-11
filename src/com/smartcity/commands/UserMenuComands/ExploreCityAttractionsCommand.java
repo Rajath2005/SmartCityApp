@@ -163,5 +163,8 @@ public class ExploreCityAttractionsCommand implements Command {
             System.out.println("❌ Error: Failed to fetch places from database.");
             System.out.println("   Error message: " + e.getMessage());
         }
+
+        System.out.print("\nPress Enter to return to the menu... ");
+        scanner.nextLine();
     }
 }
